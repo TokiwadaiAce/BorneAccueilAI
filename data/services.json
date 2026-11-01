@@ -1,0 +1,44 @@
+{
+  "accueil": {
+    "nom": "Accueil humain",
+    "lieu": "Hall d'entrée de l'Hôtel de Ville",
+    "role": "Oriente les visiteurs et traite les demandes que la borne ne peut pas résoudre"
+  },
+  "guichets": [
+    {
+      "id": "population",
+      "nom": "Population",
+      "lieu": "Espace Citoyens, guichet 1",
+      "horaires": "Lundi au vendredi 8h-12h et 13h-16h, samedi 8h-12h sur rendez-vous",
+      "demarches": ["changement-adresse", "carte-identite", "kids-id", "passeport", "permis-conduire", "casier-judiciaire"]
+    },
+    {
+      "id": "etat-civil",
+      "nom": "État civil",
+      "lieu": "Espace Citoyens, guichet 2",
+      "horaires": "Lundi au vendredi 8h-12h et 13h-16h, samedi 8h-12h sur rendez-vous",
+      "demarches": ["naissance", "mariage", "cohabitation-legale", "deces-sepultures", "copie-acte"]
+    },
+    {
+      "id": "urbanisme",
+      "nom": "Urbanisme",
+      "lieu": "Hôtel de Ville, 1er étage",
+      "horaires": "Lundi au vendredi 8h-12h, mercredi également 13h-16h",
+      "demarches": ["permis-urbanisme", "renseignements-urbanistiques", "enquete-publique"]
+    },
+    {
+      "id": "cadre-de-vie",
+      "nom": "Cadre de vie",
+      "lieu": "Hôtel de Ville, rez-de-chaussée",
+      "horaires": "Lundi au vendredi 8h-12h et 13h-16h",
+      "demarches": ["dechets-recyparc", "carte-stationnement-pmr", "occupation-domaine-public"]
+    },
+    {
+      "id": "taxes",
+      "nom": "Taxes",
+      "lieu": "Hôtel de Ville, 1er étage",
+      "horaires": "Lundi au vendredi 8h-12h",
+      "demarches": ["paiement-taxe", "reclamation-taxe"]
+    }
+  ]
+}

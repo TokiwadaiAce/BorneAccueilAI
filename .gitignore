@@ -1,0 +1,12 @@
+# Secrets : ne jamais commiter la vraie clé API
+.env
+
+# Dépendances installées par npm
+node_modules/
+
+# Logs
+*.log
+
+# Fichiers du système
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+{
+  "name": "borne-ia",
+  "version": "0.1.0",
+  "description": "Borne d'accueil vocale intelligente pour la ville fictive de Blancherive",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

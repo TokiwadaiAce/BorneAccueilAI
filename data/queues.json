@@ -1,0 +1,7 @@
+{
+  "population": { "personnesEnAttente": 12, "attenteMoyenneMinutes": 25 },
+  "etat-civil": { "personnesEnAttente": 4, "attenteMoyenneMinutes": 10 },
+  "urbanisme": { "personnesEnAttente": 2, "attenteMoyenneMinutes": 8 },
+  "cadre-de-vie": { "personnesEnAttente": 6, "attenteMoyenneMinutes": 12 },
+  "taxes": { "personnesEnAttente": 0, "attenteMoyenneMinutes": 0 }
+}
