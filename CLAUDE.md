@@ -28,6 +28,8 @@ Documents de référence : `onepager.md` (présentation) et `plan-de-realisation
 
 ## Conventions
 
+- Code en anglais : noms de fichiers, dossiers, fonctions, variables et constantes. Les commentaires, messages d'erreur et textes affichés restent en français.
+- Les données du métier communal restent en français : champs et valeurs du JSON de classification (`issue`, `guichet`, `resolu`…), clés de `data/`, `eval/golden.json`, étiquettes de masquage.
 - Typage via JSDoc + `// @ts-check` en tête des fichiers.
 - Zod partout où des données entrent dans le programme.
 - Secrets dans `.env` (jamais lu ni commité) ; `.env.example` documente les variables.

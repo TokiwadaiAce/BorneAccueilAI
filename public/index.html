@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Borne de Blancherive – page de test</title>
+  <style>
+    /* Page de test volontairement sobre : la vraie borne sera dessinée au jour 5. */
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+    textarea { width: 100%; font-size: 1rem; box-sizing: border-box; }
+    button { margin-top: 0.5rem; padding: 0.5rem 1.5rem; font-size: 1rem; }
+    pre { background: #f2f2f2; padding: 1rem; white-space: pre-wrap; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Borne d'accueil – page de test</h1>
+
+  <form id="form">
+    <label for="demande">Votre demande :</label>
+    <textarea id="demande" rows="3" maxlength="500" required
+      placeholder="Ex : Je viens d'emménager dans la commune"></textarea>
+    <button type="submit">Envoyer</button>
+  </form>
+
+  <p id="status"></p>
+  <pre id="result" hidden></pre>
+
+  <script src="app.js"></script>
+</body>
+</html>

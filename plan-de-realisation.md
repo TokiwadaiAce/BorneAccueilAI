@@ -9,7 +9,7 @@ Projet réalisé seul en 5 jours, en JavaScript (Node.js), avec Claude comme LLM
 | Sujet | Choix | Remarque |
 | --- | --- | --- |
 | LLM | Claude via le SDK `@anthropic-ai/sdk` | Un petit modèle (Haiku) pour la classification, un modèle plus capable (Sonnet) pour l'agent si besoin |
-| Sortie structurée | Zod v4 converti en JSON Schema (`z.toJSONSchema`), imposé via un outil forcé (`tool_choice`) | La réponse est revalidée par Zod côté serveur |
+| Sortie structurée | Zod v4 converti en JSON Schema (`z.toJSONSchema`), imposé via les sorties structurées de l'API (`output_config.format`, helper `zodOutputFormat` du SDK) | La réponse est revalidée par Zod côté serveur. L'outil forcé (`tool_choice`), prévu au départ, a été écarté : c'est un détournement des outils, refusé par les modèles récents (Sonnet 5.5, Opus 5.5) |
 | Embeddings | Fonction d'embedding par défaut de Chroma, exécutée en local | Anthropic ne propose pas d'API d'embeddings ; alternative : Voyage AI |
 | Base vectorielle | Chroma dans un conteneur Docker + client JS `chromadb` | |
 | Outils | SDK `@modelcontextprotocol/sdk`, transport stdio | Tests avec MCP Inspector |
@@ -97,12 +97,12 @@ Format d'une entrée du golden dataset :
 **Objectif :** `POST /demande` renvoie un JSON validé qui dit quoi faire de la demande, avec son coût.
 
 - [ ] `schemas.js` : schéma Zod `Classification` (issue : `resolu` | `guichet` | `accueil`, guichet, motif, documents, confiance de 0 à 1)
-- [ ] `llm.js` : appel à Claude avec le schéma converti en outil forcé, validation de la réponse par Zod, nouvelle tentative si elle est invalide
+- [ ] `llm.js` : appel à Claude avec le schéma en sortie structurée, validation de la réponse par Zod, nouvelle tentative si elle est invalide
 - [ ] Prompt système : rôle, liste des guichets lue dans `services.json`, 3 exemples few-shot, règle « en cas de doute → accueil »
-- [ ] Calcul du coût : `usage` × prix du modèle (prix dans un fichier de config, à vérifier sur la page tarifs d'Anthropic)
+- [ ] Calcul du coût : `usage` × prix du modèle (prix dans `src/cost.js`, à vérifier sur la page tarifs d'Anthropic)
 - [ ] Logs JSON par appel : horodatage, modèle, tokens, coût, latence
 - [ ] `server.js` : Express, routes `POST /demande` et `GET /health`, gestion des erreurs
-- [ ] Tester avec un fichier `.http` (extension REST Client de VS Code) ou Bruno
+- [ ] `public/index.html` minimal (zone de texte, bouton, affichage du JSON reçu), servi par Express : sert de page de test et donne une démo visuelle dès le jour 2
 
 **Fin de journée :** une requête HTTP renvoie la classification et son coût.
 
@@ -149,7 +149,7 @@ Format d'une entrée du golden dataset :
 
 **Après-midi : borne et présentation**
 
-- [ ] `public/` : écran de borne (gros bouton micro, zone texte de secours, affichage du ticket)
+- [ ] `public/` : transformer la page de test du jour 2 en écran de borne (gros bouton micro, zone texte de secours, affichage du ticket)
 - [ ] Web Speech API : `SpeechRecognition` en entrée (`lang = 'fr-BE'`), `speechSynthesis` pour lire la réponse
 - [ ] Slides : problème, démo, architecture, scores, limites, pistes d'extension
 - [ ] Répéter la démo avec 3 scénarios (question simple, déménagement, tentative d'injection)
@@ -162,7 +162,7 @@ Si une journée déborde, couper dans cet ordre (du premier sacrifié au dernier
 
 1. Synthèse vocale de la réponse
 2. Reconnaissance vocale (garder la saisie texte)
-3. Écran de borne (faire la démo avec le fichier `.http`)
+3. Écran de borne (faire la démo avec la page de test du jour 2)
 4. Boucle d'agent (garder le serveur MCP testé dans Inspector, et router dans le code)
 5. Réduire les données à 12 fiches et 3 guichets
 

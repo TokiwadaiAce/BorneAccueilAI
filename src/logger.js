@@ -1,0 +1,35 @@
+// @ts-check
+import { appendFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Une ligne JSON par demande (format "JSON Lines") : facile à relire ligne par ligne
+// pour additionner les coûts. Le dossier logs/ est ignoré par git (*.log).
+const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.meta.url));
+
+/**
+ * @typedef {object} RequestLog
+ * @property {string} model
+ * @property {number} latencyMs
+ * @property {number} [inputTokens] - absents si l'API Claude n'a pas répondu du tout
+ * @property {number} [outputTokens]
+ * @property {number} [cost] - en dollars
+ * @property {number} [attempts]
+ * @property {string} [issue] - absent si la demande a échoué
+ * @property {string | null} [guichet]
+ * @property {string} [error] - message d'erreur si la demande a échoué
+ */
+
+/**
+ * Ajoute une ligne au fichier de logs, horodatée.
+ * RGPD : on n'enregistre JAMAIS le texte de la demande du citoyen,
+ * seulement des mesures (coût, latence) et la décision prise.
+ * @param {RequestLog} entry
+ * @param {string} [logFile] - modifiable pour les tests
+ */
+export async function logRequest(entry, logFile = DEFAULT_LOG_FILE) {
+  const line = JSON.stringify({ timestamp: new Date().toISOString(), ...entry });
+  // recursive: true ne fait rien si le dossier existe déjà.
+  await mkdir(dirname(logFile), { recursive: true });
+  await appendFile(logFile, line + '\n', 'utf8');
+}

@@ -1,6 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ClassificationSchema } from '../src/schemas.js';
+import { ClassificationSchema, DemandeSchema } from '../src/schemas.js';
+
+test('accepte une demande normale et retire les espaces autour', () => {
+  const result = DemandeSchema.safeParse({ demande: '  Je viens de déménager  ' });
+  assert.equal(result.success, true);
+  assert.equal(result.data.demande, 'Je viens de déménager');
+});
+
+test('refuse une demande vide ou faite seulement d\'espaces', () => {
+  assert.equal(DemandeSchema.safeParse({ demande: '   ' }).success, false);
+});
+
+test('refuse une demande trop longue', () => {
+  assert.equal(DemandeSchema.safeParse({ demande: 'a'.repeat(501) }).success, false);
+});
+
+test('refuse un corps sans champ demande', () => {
+  assert.equal(DemandeSchema.safeParse({ question: 'Bonjour' }).success, false);
+});
 
 test('accepte une classification valide vers un guichet', () => {
   const result = ClassificationSchema.safeParse({

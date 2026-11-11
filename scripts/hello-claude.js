@@ -3,21 +3,17 @@
 // la clé, le SDK et le calcul du coût fonctionnent, avant de construire l'API.
 // Lancement : npm run hello  (Node charge lui-même le fichier .env)
 import Anthropic from '@anthropic-ai/sdk';
+import { calculateCost } from '../src/cost.js';
 
-// Prix en dollars par million de tokens (Haiku 5.5, prompts < 100K tokens).
-// À vérifier sur la page tarifs d'Anthropic ; ils iront dans un fichier de config au jour 2.
-const PRIX_ENTREE_PAR_MILLION = 0.1;
-const PRIX_SORTIE_PAR_MILLION = 0.5;
-
-const modele = process.env.MODEL ?? 'claude-haiku-5-5';
+const model = process.env.MODEL ?? 'claude-haiku-5-5';
 
 // Le client lit tout seul ANTHROPIC_API_KEY dans l'environnement :
 // la clé n'apparaît jamais dans le code.
 const client = new Anthropic();
 
-const debut = Date.now();
-const reponse = await client.messages.create({
-  model: modele,
+const start = Date.now();
+const response = await client.messages.create({
+  model,
   max_tokens: 1024,
   // Effort bas : une question triviale n'a pas besoin de réflexion poussée,
   // et la réflexion est facturée comme des tokens de sortie.
@@ -29,20 +25,20 @@ const reponse = await client.messages.create({
     },
   ],
 });
-const latenceMs = Date.now() - debut;
+const latencyMs = Date.now() - start;
 
 // La réponse est une liste de blocs (texte, réflexion...) : on ne garde que le texte.
-const texte = reponse.content
-  .filter((bloc) => bloc.type === 'text')
-  .map((bloc) => bloc.text)
+const text = response.content
+  .filter((block) => block.type === 'text')
+  .map((block) => block.text)
   .join('\n');
 
-const { input_tokens, output_tokens } = reponse.usage;
-const cout =
-  (input_tokens * PRIX_ENTREE_PAR_MILLION + output_tokens * PRIX_SORTIE_PAR_MILLION) / 1_000_000;
+const { input_tokens, output_tokens } = response.usage;
+const cost = calculateCost(model, response.usage);
 
-console.log(`Réponse : ${texte}`);
-console.log(`Modèle : ${reponse.model}`);
+// L'affichage reste en français : c'est ce que lit l'utilisateur.
+console.log(`Réponse : ${text}`);
+console.log(`Modèle : ${response.model}`);
 console.log(`Tokens : ${input_tokens} en entrée, ${output_tokens} en sortie`);
-console.log(`Coût estimé : ${cout.toFixed(6)} $`);
-console.log(`Latence : ${latenceMs} ms`);
+console.log(`Coût estimé : ${cost.toFixed(6)} $`);
+console.log(`Latence : ${latencyMs} ms`);

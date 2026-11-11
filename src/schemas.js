@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 // Les 5 guichets de Blancherive (mêmes identifiants que dans data/services.json).
-export const GUICHETS = ['population', 'etat-civil', 'urbanisme', 'cadre-de-vie', 'taxes'];
+export const COUNTERS = ['population', 'etat-civil', 'urbanisme', 'cadre-de-vie', 'taxes'];
 
 /**
  * Ce que Claude doit nous renvoyer pour chaque demande d'un citoyen.
@@ -16,7 +16,7 @@ export const ClassificationSchema = z
         "resolu = simple question d'information ; guichet = démarche à faire ; accueil = hors sujet, ambigu ou en cas de doute"
       ),
     guichet: z
-      .enum(GUICHETS)
+      .enum(COUNTERS)
       .nullable()
       .describe("Guichet concerné, ou null si l'issue n'est pas 'guichet'"),
     motif: z.string().describe('Courte explication de la décision, en une phrase'),
@@ -33,3 +33,35 @@ export const ClassificationSchema = z
   });
 
 /** @typedef {z.infer<typeof ClassificationSchema>} Classification */
+
+/**
+ * Corps de la requête POST /demande envoyée par la borne.
+ * La longueur maximale limite le coût d'un appel et la place laissée à une tentative d'injection :
+ * une vraie demande au guichet tient en quelques phrases.
+ */
+export const DemandeSchema = z.object({
+  demande: z.string().trim().min(1, 'La demande est vide').max(500, 'La demande est trop longue'),
+});
+
+/**
+ * Contenu de data/services.json : l'accueil humain et les guichets de Blancherive.
+ * Validé au chargement : un fichier mal édité doit planter au démarrage, pas pendant une demande.
+ */
+export const ServicesSchema = z.object({
+  accueil: z.object({
+    nom: z.string(),
+    lieu: z.string(),
+    role: z.string(),
+  }),
+  guichets: z.array(
+    z.object({
+      id: z.enum(COUNTERS),
+      nom: z.string(),
+      lieu: z.string(),
+      horaires: z.string(),
+      demarches: z.array(z.string()),
+    })
+  ),
+});
+
+/** @typedef {z.infer<typeof ServicesSchema>} Services */
