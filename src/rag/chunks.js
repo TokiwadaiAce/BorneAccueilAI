@@ -70,6 +70,22 @@ export function buildChunks(fiche, content) {
 }
 
 /**
+ * Renvoie la liste à puces de la section "Documents requis" d'une fiche.
+ * Lecture directe du fichier, sans IA : pour un ticket de guichet, la liste doit être
+ * exactement celle de la fiche, et ça ne coûte rien.
+ * @param {string} body - contenu de la fiche (sans l'en-tête)
+ * @returns {string[]} liste vide si la fiche n'a pas cette section
+ */
+export function extractRequiredDocuments(body) {
+  const section = splitSections(body).find((s) => toSlug(s.section) === 'documents-requis');
+  if (!section) return [];
+  return section.text
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2).trim());
+}
+
+/**
  * "Documents requis" -> "documents-requis", "Délai" -> "delai"
  * @param {string} text
  */

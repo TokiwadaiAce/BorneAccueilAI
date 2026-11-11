@@ -29,7 +29,9 @@ form.addEventListener('submit', async (event) => {
     }
     showStatus(`Coût : ${body.cost.toFixed(6)} $ · Temps de réponse : ${body.latencyMs} ms`, false);
     // textContent et non innerHTML : le texte est affiché tel quel, jamais interprété comme du HTML.
-    result.textContent = JSON.stringify(body.classification, null, 2);
+    // Page de test : on montre tout ce que renvoie l'API, sauf les mesures déjà affichées au-dessus.
+    const { cost, latencyMs, ...shown } = body;
+    result.textContent = JSON.stringify(shown, null, 2);
     result.hidden = false;
   } catch {
     showStatus('Impossible de joindre le serveur.', true);

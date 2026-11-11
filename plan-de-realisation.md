@@ -131,7 +131,9 @@ Format d'une entrée du golden dataset :
 - [ ] `agent.js` : client MCP (transport stdio), outils convertis au format Anthropic, boucle `tool_use` → résultat → réponse finale, limite de 5 tours
 - [ ] `pii.js` : masquage par regex des numéros de registre national, emails, téléphones et IBAN, appliqué avant tout appel au LLM, avec des tests unitaires
 - [ ] Prompt injection : la demande du citoyen est placée entre balises et traitée comme une donnée, les outils sont limités à la lecture et à l'attribution de guichet, et une sortie invalide est refusée
-- [ ] Ajouter au golden dataset 3 tentatives d'injection et 3 demandes contenant des données personnelles
+- [ ] Alertes de sécurité dans les logs : un champ `alerts` avec des codes, jamais le texte de la demande. Signaux : chevrons retirés de la demande, types de données personnelles masquées, réponse invalide ou refus de Claude, et un champ `tentative_manipulation` ajouté au schéma de classification. Les alertes servent à détecter, pas à bloquer : la protection reste les balises, le retrait des chevrons et la validation Zod
+- [ ] Corriger le masquage du registre national écrit avec des tirets ou des espaces (trou trouvé au jour 2)
+- [ ] Ajouter au golden dataset 3 tentatives d'injection et 3 demandes contenant des données personnelles, et mesurer le taux de détection des tentatives
 
 **Fin de journée :** une demande « je viens d'emménager » produit un ticket pour le guichet Population avec la liste des documents.
 

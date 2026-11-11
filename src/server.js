@@ -1,30 +1,14 @@
 // @ts-check
 // API de la borne. Lancement : npm start
+// Ce fichier ne gère que le HTTP (validation, réponse, logs) ; le traitement est dans pipeline.js.
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { DemandeSchema } from './schemas.js';
-import { maskPersonalData } from './pii.js';
-import { buildSystemPrompt, wrapCitizenRequest } from './prompt.js';
-import { loadServices } from './data.js';
-import { classifyRequest, MODEL } from './llm.js';
+import { processRequest } from './pipeline.js';
+import { MODEL } from './llm.js';
 import { logRequest } from './logger.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
-
-// Construit une seule fois au démarrage : le prompt est identique pour toutes les demandes.
-// Si services.json est invalide, le serveur refuse de démarrer (Zod lève une erreur).
-const SYSTEM_PROMPT = buildSystemPrompt(loadServices());
-
-// Réponse de repli quand Claude ne donne pas de classification valide :
-// la règle de la borne est "en cas de doute, l'accueil humain".
-/** @type {import('./schemas.js').Classification} */
-const FALLBACK_CLASSIFICATION = {
-  issue: 'accueil',
-  guichet: null,
-  motif: "La borne n'a pas pu classer la demande",
-  documents: [],
-  confiance: 0,
-};
 
 const app = express();
 
@@ -46,29 +30,34 @@ app.post('/demande', async (req, res) => {
     return;
   }
 
-  // Ordre important : on masque AVANT d'envoyer quoi que ce soit à Claude.
-  const masked = maskPersonalData(parsed.data.demande);
   const start = Date.now();
-
   try {
-    const result = await classifyRequest(SYSTEM_PROMPT, wrapCitizenRequest(masked));
-    const classification = result.classification ?? FALLBACK_CLASSIFICATION;
+    const result = await processRequest(parsed.data.demande);
+    const latencyMs = Date.now() - start;
 
     await logRequest({
       model: result.model,
-      inputTokens: result.usage.input_tokens,
-      outputTokens: result.usage.output_tokens,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
       cost: result.cost,
-      latencyMs: result.latencyMs,
+      latencyMs,
       attempts: result.attempts,
-      issue: classification.issue,
-      guichet: classification.guichet,
-      ...(result.classification ? {} : { error: 'Réponse de Claude invalide' }),
+      claudeCalls: result.claudeCalls,
+      issue: result.classification.issue,
+      guichet: result.classification.guichet,
+      source: result.source,
+      ...(result.failed ? { error: 'Réponse de Claude invalide' } : {}),
     });
 
-    res.json({ classification, cost: result.cost, latencyMs: result.latencyMs });
+    res.json({
+      classification: result.classification,
+      reponse: result.reponse,
+      source: result.source,
+      cost: result.cost,
+      latencyMs,
+    });
   } catch (error) {
-    // L'API Claude n'a pas répondu (panne, clé invalide...), même après les relances du SDK.
+    // Claude ou Chroma n'a pas répondu (panne, clé invalide…), même après les relances du SDK.
     await logRequest({
       model: MODEL,
       latencyMs: Date.now() - start,

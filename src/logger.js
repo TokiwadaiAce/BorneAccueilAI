@@ -14,7 +14,9 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * @property {number} [inputTokens] - absents si l'API Claude n'a pas répondu du tout
  * @property {number} [outputTokens]
  * @property {number} [cost] - en dollars
- * @property {number} [attempts]
+ * @property {number} [attempts] - tentatives, tous appels confondus
+ * @property {number} [claudeCalls] - 1 (classification) ou 2 (classification + réponse)
+ * @property {string | null} [source] - URL de la fiche utilisée, le cas échéant
  * @property {string} [issue] - absent si la demande a échoué
  * @property {string | null} [guichet]
  * @property {string} [error] - message d'erreur si la demande a échoué

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { buildChunks, parseFrontMatter, splitSections, toSlug } from '../src/rag/chunks.js';
+import { buildChunks, extractRequiredDocuments, parseFrontMatter, splitSections, toSlug } from '../src/rag/chunks.js';
 
 const FICHE = `---
 titre: Passeport
@@ -67,4 +67,17 @@ test('les 20 vraies fiches donnent chacune 4 passages valides', () => {
     const chunks = buildChunks(file.replace('.md', ''), readFileSync(new URL(file, dir), 'utf8'));
     assert.equal(chunks.length, 4, `${file} : ${chunks.length} passages`);
   }
+});
+
+test('extrait la liste "Documents requis" d\'une vraie fiche', () => {
+  const { body } = parseFrontMatter(readFileSync(new URL('../data/faq/carte-identite.md', import.meta.url), 'utf8'));
+  assert.deepEqual(extractRequiredDocuments(body), [
+    "Ancienne carte d'identité (ou déclaration de perte ou de vol)",
+    '1 photo d\'identité récente et conforme (fond clair, visage dégagé)',
+    'Convocation reçue de la commune, si elle a été envoyée',
+  ]);
+});
+
+test('renvoie une liste vide si la fiche n\'a pas de section "Documents requis"', () => {
+  assert.deepEqual(extractRequiredDocuments(parseFrontMatter(FICHE).body), []);
 });

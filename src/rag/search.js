@@ -10,6 +10,7 @@ export const MAX_DISTANCE = 0.7;
 /**
  * @typedef {object} Passage
  * @property {string} id - ex : "passeport#tarif"
+ * @property {string} fiche - nom du fichier de la fiche, sans ".md" (ex : "passeport")
  * @property {string} text - texte du passage (titre de la fiche + section)
  * @property {string} titre - titre de la fiche, pour la citation
  * @property {string} url - URL de la fiche, pour la citation
@@ -36,6 +37,7 @@ export async function searchFaq(question, count = 3) {
     const metadata = /** @type {Record<string, string>} */ (result.metadatas[0][i]);
     return {
       id,
+      fiche: metadata.fiche,
       text: result.documents[0][i] ?? '',
       titre: metadata.titre,
       url: metadata.url,

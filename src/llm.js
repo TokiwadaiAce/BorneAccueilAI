@@ -1,7 +1,8 @@
 // @ts-check
+// Point de passage unique de TOUS les appels à Claude (classification, réponse aux questions…) :
+// chaque réponse est validée par Zod, et chaque appel compte ses tokens et son coût.
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { ClassificationSchema } from './schemas.js';
 import { calculateCost } from './cost.js';
 
 export const MODEL = process.env.MODEL ?? 'claude-haiku-5-5';
@@ -14,47 +15,44 @@ const MAX_ATTEMPTS = 2;
 // lui-même les erreurs réseau et les surcharges (2 fois) : on n'a pas à le refaire.
 const client = new Anthropic();
 
-// Le schéma Zod converti en JSON Schema : l'API oblige Claude à respecter ce format.
-const OUTPUT_FORMAT = zodOutputFormat(ClassificationSchema);
-
 /**
- * Demande à Claude de classer une demande citoyenne, puis valide sa réponse avec Zod.
- * Le message doit être déjà masqué (pii.js) et déjà placé entre balises.
+ * Appelle Claude en lui imposant le format d'un schéma Zod, puis valide sa réponse avec ce schéma.
+ * @template {import('zod').ZodType} S
+ * @param {S} schema - format attendu (converti en JSON Schema et imposé à Claude par l'API)
  * @param {string} systemPrompt
- * @param {string} userMessage
+ * @param {string} userMessage - déjà masqué (pii.js) et placé entre balises
  */
-export async function classifyRequest(systemPrompt, userMessage) {
+export async function callClaude(schema, systemPrompt, userMessage) {
   const start = Date.now();
   // Les tokens de toutes les tentatives sont additionnés : une tentative ratée est facturée aussi.
   const usage = { input_tokens: 0, output_tokens: 0 };
 
-  /** @type {import('./schemas.js').Classification | null} */
-  let classification = null;
+  /** @type {import('zod').infer<S> | null} */
+  let data = null;
   let attempts = 0;
 
-  while (!classification && attempts < MAX_ATTEMPTS) {
+  while (!data && attempts < MAX_ATTEMPTS) {
     attempts++;
     const response = await client.messages.create({
       model: MODEL,
       // Large marge : la réflexion de Claude compte dans les tokens de sortie,
       // et une réponse coupée serait un JSON invalide.
       max_tokens: 2048,
-      // Classer une demande est une tâche simple : effort bas = plus rapide et moins cher.
-      output_config: { effort: 'low', format: OUTPUT_FORMAT },
+      // Nos tâches sont simples (classer, reformuler une fiche) : effort bas = plus rapide et moins cher.
+      output_config: { effort: 'low', format: zodOutputFormat(schema) },
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }],
     });
 
     usage.input_tokens += response.usage.input_tokens;
     usage.output_tokens += response.usage.output_tokens;
-
-    classification = parseClassification(response);
+    data = parseResponse(schema, response);
   }
 
   // Pas d'exception si les deux tentatives échouent : on renvoie quand même les tokens
   // consommés, pour que le coût de l'échec apparaisse dans les logs.
   return {
-    classification, // null si Claude n'a pas donné de réponse valide
+    data, // null si Claude n'a pas donné de réponse valide
     model: MODEL,
     usage,
     cost: calculateCost(MODEL, usage),
@@ -64,12 +62,15 @@ export async function classifyRequest(systemPrompt, userMessage) {
 }
 
 /**
- * Extrait le JSON de la réponse et le valide avec Zod, y compris la règle .refine()
+ * Extrait le JSON de la réponse et le valide avec Zod, y compris les règles .refine()
  * que le JSON Schema envoyé à Claude ne peut pas exprimer.
  * Renvoie null si la réponse est inutilisable, pour déclencher une nouvelle tentative.
+ * @template {import('zod').ZodType} S
+ * @param {S} schema
  * @param {Anthropic.Message} response
+ * @returns {import('zod').infer<S> | null}
  */
-function parseClassification(response) {
+function parseResponse(schema, response) {
   // Réponse coupée (max_tokens) ou refusée : le JSON est incomplet ou absent.
   if (response.stop_reason !== 'end_turn') {
     return null;
@@ -79,7 +80,7 @@ function parseClassification(response) {
     .map((block) => block.text)
     .join('');
   try {
-    const result = ClassificationSchema.safeParse(JSON.parse(text));
+    const result = schema.safeParse(JSON.parse(text));
     return result.success ? result.data : null;
   } catch {
     // JSON.parse a échoué : texte qui n'est pas du JSON.
