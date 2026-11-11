@@ -10,10 +10,13 @@
   "scripts": {
     "start": "node --env-file=.env src/server.js",
     "test": "node --test",
+    "ingest": "node --env-file=.env src/rag/ingest.js",
     "hello": "node --env-file=.env scripts/hello-claude.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
+    "@huggingface/transformers": "^3.8.1",
+    "chromadb": "^3.5.0",
     "express": "^5.3.0",
     "zod": "^4.6.7"
   }

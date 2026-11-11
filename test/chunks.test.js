@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { buildChunks, parseFrontMatter, splitSections, toSlug } from '../src/rag/chunks.js';
+
+const FICHE = `---
+titre: Passeport
+guichet: population
+url: https://www.blancherive.example/demarches/passeport
+---
+
+# Passeport
+
+## Tarif
+75 € pour un adulte.
+
+## Délai
+5 jours ouvrables.
+`;
+
+test("lit l'en-tête, y compris une URL qui contient des \":\"", () => {
+  const { meta } = parseFrontMatter(FICHE);
+  assert.equal(meta.titre, 'Passeport');
+  assert.equal(meta.guichet, 'population');
+  assert.equal(meta.url, 'https://www.blancherive.example/demarches/passeport');
+});
+
+test('accepte les fins de ligne Windows', () => {
+  const { meta } = parseFrontMatter(FICHE.replace(/\n/g, '\r\n'));
+  assert.equal(meta.titre, 'Passeport');
+});
+
+test('refuse une fiche sans en-tête', () => {
+  assert.throws(() => parseFrontMatter('# Passeport\n\n## Tarif\n75 €'), /En-tête/);
+});
+
+test('refuse un guichet inconnu dans l\'en-tête', () => {
+  assert.throws(() => parseFrontMatter(FICHE.replace('population', 'cuisine')));
+});
+
+test('découpe le contenu par section "##" et ignore le titre "#"', () => {
+  const sections = splitSections(parseFrontMatter(FICHE).body);
+  assert.deepEqual(sections, [
+    { section: 'Tarif', text: '75 € pour un adulte.' },
+    { section: 'Délai', text: '5 jours ouvrables.' },
+  ]);
+});
+
+test('chaque passage a un id stable et commence par le titre de la fiche', () => {
+  const chunks = buildChunks('passeport', FICHE);
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[1].id, 'passeport#delai');
+  assert.equal(chunks[0].document, 'Passeport – Tarif\n75 € pour un adulte.');
+  assert.equal(chunks[0].metadata.url, 'https://www.blancherive.example/demarches/passeport');
+});
+
+test('enlève accents et espaces des noms de section', () => {
+  assert.equal(toSlug('Documents requis'), 'documents-requis');
+  assert.equal(toSlug('Délai'), 'delai');
+});
+
+test('les 20 vraies fiches donnent chacune 4 passages valides', () => {
+  const dir = new URL('../data/faq/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
+  assert.equal(files.length, 20);
+  for (const file of files) {
+    const chunks = buildChunks(file.replace('.md', ''), readFileSync(new URL(file, dir), 'utf8'));
+    assert.equal(chunks.length, 4, `${file} : ${chunks.length} passages`);
+  }
+});

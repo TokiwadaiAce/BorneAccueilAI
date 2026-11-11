@@ -65,3 +65,15 @@ export const ServicesSchema = z.object({
 });
 
 /** @typedef {z.infer<typeof ServicesSchema>} Services */
+
+/**
+ * En-tête d'une fiche data/faq/*.md (entre les deux lignes "---").
+ * Une fiche peut dépendre de l'accueil (ex : horaires) et non d'un guichet.
+ */
+export const FaqMetaSchema = z.object({
+  titre: z.string().min(1),
+  guichet: z.enum([...COUNTERS, 'accueil']),
+  url: z.url(),
+});
+
+/** @typedef {z.infer<typeof FaqMetaSchema>} FaqMeta */

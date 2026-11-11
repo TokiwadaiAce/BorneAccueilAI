@@ -10,7 +10,7 @@ Projet réalisé seul en 5 jours, en JavaScript (Node.js), avec Claude comme LLM
 | --- | --- | --- |
 | LLM | Claude via le SDK `@anthropic-ai/sdk` | Un petit modèle (Haiku) pour la classification, un modèle plus capable (Sonnet) pour l'agent si besoin |
 | Sortie structurée | Zod v4 converti en JSON Schema (`z.toJSONSchema`), imposé via les sorties structurées de l'API (`output_config.format`, helper `zodOutputFormat` du SDK) | La réponse est revalidée par Zod côté serveur. L'outil forcé (`tool_choice`), prévu au départ, a été écarté : c'est un détournement des outils, refusé par les modèles récents (Sonnet 5.5, Opus 5.5) |
-| Embeddings | Fonction d'embedding par défaut de Chroma, exécutée en local | Anthropic ne propose pas d'API d'embeddings ; alternative : Voyage AI |
+| Embeddings | Modèle multilingue `paraphrase-multilingual-MiniLM-L12-v2`, exécuté en local via `@huggingface/transformers` (`src/rag/embedding.js`), distance cosinus, seuil 0,70 | Anthropic ne propose pas d'API d'embeddings (alternative : Voyage AI). Le modèle par défaut de Chroma, entraîné surtout sur de l'anglais, a été écarté après mesure (13/20 contre 17/20) : voir `notes/comparaison-embeddings.md` |
 | Base vectorielle | Chroma dans un conteneur Docker + client JS `chromadb` | |
 | Outils | SDK `@modelcontextprotocol/sdk`, transport stdio | Tests avec MCP Inspector |
 | API | Express | |

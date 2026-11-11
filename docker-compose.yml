@@ -1,0 +1,18 @@
+# Services Docker du projet. Pour l'instant : seulement la base vectorielle Chroma.
+# L'API Node y sera ajoutée au jour 5.
+# Lancement : docker compose up -d chroma
+
+services:
+  chroma:
+    # Version fixée : "latest" pourrait changer d'un jour à l'autre et casser
+    # la compatibilité avec le client JS (chromadb) installé dans le projet.
+    image: chromadb/chroma:1.5.9
+    ports:
+      - "8000:8000"
+    volumes:
+      # Volume nommé : l'index survit à l'arrêt et à la suppression du conteneur,
+      # pas besoin de relancer l'indexation à chaque démarrage.
+      - chroma-data:/data
+
+volumes:
+  chroma-data:
