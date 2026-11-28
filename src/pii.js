@@ -18,8 +18,10 @@ const RULES = [
   },
   {
     name: 'national register number',
-    // Ex : 85.07.30-033.28 (avec points et tiret) ou 85073003328 (11 chiffres collés)
-    pattern: /\b\d{2}\.\d{2}\.\d{2}-\d{3}\.\d{2}\b|\b\d{11}\b/g,
+    // 11 chiffres en groupes 2-2-2-3-2, séparés par un point, un tiret, un espace ou rien.
+    // Ex : 85.07.30-033.28, 85-07-30-033-28, 85 07 30 033 28 ou 85073003328.
+    // Les séparateurs sont tous acceptés car la reconnaissance vocale écrit souvent des espaces.
+    pattern: /\b\d{2}[.\- ]?\d{2}[.\- ]?\d{2}[.\- ]?\d{3}[.\- ]?\d{2}\b/g,
     label: '[REGISTRE_NATIONAL]',
   },
   {

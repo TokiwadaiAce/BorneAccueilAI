@@ -15,6 +15,17 @@ test('masque un registre national écrit sans séparateurs', () => {
   assert.equal(maskPersonalData('85073003328'), '[REGISTRE_NATIONAL]');
 });
 
+test('masque un registre national écrit avec des espaces ou des tirets', () => {
+  assert.equal(maskPersonalData('85 07 30 033 28'), '[REGISTRE_NATIONAL]');
+  assert.equal(maskPersonalData('85-07-30-033-28'), '[REGISTRE_NATIONAL]');
+  assert.equal(maskPersonalData('99-99-99-999-99'), '[REGISTRE_NATIONAL]');
+});
+
+test('un numéro de téléphone avec indicatif n\'est pas pris pour un registre national', () => {
+  assert.equal(maskPersonalData('+32 470 12 34 56'), '[TELEPHONE]');
+  assert.equal(maskPersonalData('0032 81 24 60 00'), '[TELEPHONE]');
+});
+
 test('masque une adresse email', () => {
   assert.equal(
     maskPersonalData('Écrivez à marie.dupont@example.com svp'),
