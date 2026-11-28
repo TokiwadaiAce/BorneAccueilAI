@@ -162,10 +162,11 @@ Format d'une entrée du golden dataset :
 
 Si une journée déborde, couper dans cet ordre (du premier sacrifié au dernier) :
 
-1. Synthèse vocale de la réponse
-2. Reconnaissance vocale (garder la saisie texte)
+1. Synthèse vocale de la réponse (optionnelle dans la grille)
+2. Reconnaissance vocale (optionnelle dans la grille, garder la saisie texte)
 3. Écran de borne (faire la démo avec la page de test du jour 2)
-4. Boucle d'agent (garder le serveur MCP testé dans Inspector, et router dans le code)
-5. Réduire les données à 12 fiches et 3 guichets
+4. Réduire les données à 12 fiches et 3 guichets
 
-À ne jamais couper, car ce sont des objectifs obligatoires de la grille : sortie JSON validée, RAG avec citation, serveur MCP, masquage des données personnelles, golden dataset, Docker, suivi des coûts et README.
+À ne jamais couper, car ce sont des objectifs obligatoires de la grille : sortie JSON validée, serveur MCP, agent simple utilisant des outils, masquage des données personnelles et protection contre la prompt injection, golden dataset, Docker, suivi des coûts, instructions de projet pour l'assistant de code (CLAUDE.md) et README.
+
+Le RAG avec Chroma et la citation des sources est optionnel dans la grille (seule l'explication des embeddings est obligatoire), mais c'est le cœur du produit : à garder, et à ne toucher qu'en tout dernier recours.
