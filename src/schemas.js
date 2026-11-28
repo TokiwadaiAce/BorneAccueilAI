@@ -35,6 +35,22 @@ export const ClassificationSchema = z
 /** @typedef {z.infer<typeof ClassificationSchema>} Classification */
 
 /**
+ * Réponse finale de l'agent : la classification, plus le texte lu au citoyen pour une question simple.
+ * Le ticket n'en fait pas partie : il vient de l'outil assign_counter, pas de la mémoire de Claude.
+ */
+export const AgentResultSchema = z.object({
+  classification: ClassificationSchema,
+  reponse: z
+    .string()
+    .nullable()
+    .describe("Réponse lue au citoyen en 1 à 3 phrases, uniquement si l'issue est 'resolu', sinon null"),
+  source: z
+    .string()
+    .nullable()
+    .describe("URL de la fiche utilisée, recopiée exactement comme reçue de l'outil search_faq, ou null"),
+});
+
+/**
  * Ce que Claude renvoie quand il répond à une question à partir des fiches (RAG).
  * Le schéma est construit à chaque question : le champ "source" n'accepte QUE les URL
  * des passages fournis, Claude ne peut donc pas citer une page inventée.
@@ -90,6 +106,20 @@ export const ServicesSchema = z.object({
 });
 
 /** @typedef {z.infer<typeof ServicesSchema>} Services */
+
+/**
+ * Contenu de data/queues.json : l'état (simulé) de la file de chaque guichet.
+ * z.record avec une liste de clés impose que les 5 guichets soient présents.
+ */
+export const QueuesSchema = z.record(
+  z.enum(COUNTERS),
+  z.object({
+    personnesEnAttente: z.number().int().min(0),
+    attenteMoyenneMinutes: z.number().min(0),
+  })
+);
+
+/** @typedef {z.infer<typeof QueuesSchema>} Queues */
 
 /**
  * En-tête d'une fiche data/faq/*.md (entre les deux lignes "---").

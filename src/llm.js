@@ -13,7 +13,8 @@ const MAX_ATTEMPTS = 2;
 
 // La clé ANTHROPIC_API_KEY est lue dans l'environnement. Le SDK relance déjà
 // lui-même les erreurs réseau et les surcharges (2 fois) : on n'a pas à le refaire.
-const client = new Anthropic();
+// Exporté : l'agent (agent.js) fait ses propres appels, en plusieurs tours, avec le même client.
+export const anthropic = new Anthropic();
 
 /**
  * Appelle Claude en lui imposant le format d'un schéma Zod, puis valide sa réponse avec ce schéma.
@@ -33,7 +34,7 @@ export async function callClaude(schema, systemPrompt, userMessage) {
 
   while (!data && attempts < MAX_ATTEMPTS) {
     attempts++;
-    const response = await client.messages.create({
+    const response = await anthropic.messages.create({
       model: MODEL,
       // Large marge : la réflexion de Claude compte dans les tokens de sortie,
       // et une réponse coupée serait un JSON invalide.
@@ -70,7 +71,7 @@ export async function callClaude(schema, systemPrompt, userMessage) {
  * @param {Anthropic.Message} response
  * @returns {import('zod').infer<S> | null}
  */
-function parseResponse(schema, response) {
+export function parseResponse(schema, response) {
   // Réponse coupée (max_tokens) ou refusée : le JSON est incomplet ou absent.
   if (response.stop_reason !== 'end_turn') {
     return null;

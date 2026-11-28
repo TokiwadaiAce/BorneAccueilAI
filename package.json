@@ -16,6 +16,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
     "@huggingface/transformers": "^3.8.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "chromadb": "^3.5.0",
     "express": "^5.3.0",
     "zod": "^4.6.7"

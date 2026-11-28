@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { finalizeResult } from '../src/agent.js';
+
+const URL_FICHE = 'https://www.blancherive.example/demarches/passeport';
+const seenUrls = new Set([URL_FICHE]);
+
+function makeResult(issue, extra = {}) {
+  return {
+    classification: { issue, guichet: null, motif: 'test', documents: [], confiance: 0.9 },
+    reponse: null,
+    source: null,
+    ...extra,
+  };
+}
+
+test("une réponse sans résultat valide renvoie vers l'accueil", () => {
+  assert.equal(finalizeResult(null, seenUrls, null).classification.issue, 'accueil');
+});
+
+test('une question simple avec une source connue est gardée', () => {
+  const result = makeResult('resolu', { reponse: 'Le passeport coûte 65 euros.', source: URL_FICHE });
+  const final = finalizeResult(result, seenUrls, null);
+  assert.equal(final.classification.issue, 'resolu');
+  assert.equal(final.source, URL_FICHE);
+});
+
+test("une question simple avec une source inventée renvoie vers l'accueil", () => {
+  const result = makeResult('resolu', { reponse: 'Ça coûte 10 euros.', source: 'https://inventé.example' });
+  assert.equal(finalizeResult(result, seenUrls, null).classification.issue, 'accueil');
+});
+
+test("une question simple sans texte de réponse renvoie vers l'accueil", () => {
+  const result = makeResult('resolu', { source: URL_FICHE });
+  assert.equal(finalizeResult(result, seenUrls, null).classification.issue, 'accueil');
+});
+
+test('une démarche avec ticket est gardée et renvoie le ticket', () => {
+  const result = makeResult('guichet');
+  result.classification.guichet = 'population';
+  const final = finalizeResult(result, seenUrls, 'P013');
+  assert.equal(final.classification.issue, 'guichet');
+  assert.equal(final.ticket, 'P013');
+});
+
+test("une démarche sans ticket (outil jamais appelé) renvoie vers l'accueil", () => {
+  const result = makeResult('guichet');
+  result.classification.guichet = 'population';
+  assert.equal(finalizeResult(result, seenUrls, null).classification.issue, 'accueil');
+});
+
+test("l'issue accueil ne garde ni ticket ni source", () => {
+  const final = finalizeResult(makeResult('accueil', { source: URL_FICHE }), seenUrls, 'P013');
+  assert.equal(final.ticket, null);
+  assert.equal(final.source, null);
+});
