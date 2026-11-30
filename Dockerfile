@@ -14,13 +14,16 @@ COPY package.json package-lock.json ./
 # inutile ici (le modèle tourne sur le processeur), et ce téléchargement échoue (404). On le saute.
 RUN npm ci --omit=dev --onnxruntime-node-install-cuda=skip
 
+# Télécharge le modèle d'embedding (~470 Mo) pendant la construction, pas au premier lancement :
+# la borne démarre ensuite sans attente et sans dépendre de Hugging Face le jour de la démo.
+# Seul embedding.js est copié avant cette étape : modifier le reste du code ne la relance pas
+# (sinon chaque reconstruction retéléchargerait et rechargerait le modèle, long et gourmand en mémoire).
+COPY src/rag/embedding.js ./src/rag/embedding.js
+RUN node -e "import('./src/rag/embedding.js').then((m) => m.embeddingFunction.generate(['préchargement']))"
+
 COPY src ./src
 COPY data ./data
 COPY public ./public
-
-# Télécharge le modèle d'embedding (~470 Mo) pendant la construction, pas au premier lancement :
-# la borne démarre ensuite sans attente et sans dépendre de Hugging Face le jour de la démo.
-RUN node -e "import('./src/rag/embedding.js').then((m) => m.embeddingFunction.generate(['préchargement']))"
 
 # Dossier des logs, modifiable par l'utilisateur "node" (le seul endroit où l'API écrit).
 RUN mkdir logs && chown node:node logs
