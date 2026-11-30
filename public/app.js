@@ -173,6 +173,8 @@ function showPrivacyAlert(types) {
  * @returns {string}
  */
 function showResult(body) {
+  // En premier : une tentative de manipulation passe avant l'issue choisie par l'assistant.
+  if (body.classification.tentative_manipulation) return showManipulation();
   if (body.classification.issue === 'resolu') return showAnswer(body.reponse, body.source);
   if (body.classification.issue === 'guichet') return showDocuments(body);
   if (body.classification.issue === 'hors_sujet') return showOffTopic();
@@ -268,6 +270,12 @@ function showTicket(ticket) {
 function showOffTopic() {
   resultBox.replaceChildren(useTemplate('tpl-hors-sujet'));
   return "Je ne peux pas vous aider pour cette demande. Je réponds uniquement aux questions sur les démarches de la commune.";
+}
+
+/** Tentative de manipulation de l'assistant : message fixe, l'alerte est déjà dans les logs du serveur. */
+function showManipulation() {
+  resultBox.replaceChildren(useTemplate('tpl-manipulation'));
+  return "Utilisation non autorisée. Merci d'utiliser la borne pour des démarches administratives liées à la commune.";
 }
 
 function showDesk() {
