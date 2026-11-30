@@ -1,90 +1,251 @@
 # Borne d'accueil IA – Blancherive
 
-Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive). Le citoyen formule sa demande ; l'IA répond aux questions simples en citant sa source, ou oriente vers le bon guichet avec la liste des documents à présenter.
+Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, données inspirées de namur.be). Le citoyen formule sa demande avec ses propres mots ; l'IA :
 
-> README en cours de rédaction : l'architecture, les choix techniques, les limites et la partie RGPD / AI Act seront ajoutés au jour 5. Pour l'instant, ce fichier sert surtout de guide d'installation.
+- **répond** aux questions simples (horaires, tarifs, délais…) en **citant la fiche** d'où vient la réponse ;
+- **délivre un ticket** pour le bon guichet, avec la **liste exacte des documents** à présenter ;
+- **renvoie vers l'accueil humain** en cas de doute, de demande hors sujet ou de tentative de manipulation.
 
-## Prérequis
+Projet de fin de formation réalisé en 5 jours. Présentation : [onepager.md](onepager.md) · plan et ordre de coupe : [plan-de-realisation.md](plan-de-realisation.md).
 
-- **Node.js 20 ou plus** : `node --version`
-- **Docker Desktop**, lancé (il fait tourner la base vectorielle Chroma)
-- Une **clé API Anthropic**, avec une limite de dépenses
-- Une connexion Internet : chaque demande appelle l'API Claude
+> **État** : API, agent, RAG, serveur MCP, sécurité, évaluation et Docker sont terminés. L'écran de borne (gros bouton micro, affichage du ticket) et la voix (Web Speech API) sont en cours : pour l'instant, la page `http://localhost:3000` est une page de test qui affiche le JSON renvoyé.
 
-## Première installation
+## Sommaire
 
-À faire une seule fois par machine, depuis le dossier du projet.
+- [Démarrage rapide (Docker)](#démarrage-rapide-docker)
+- [Développement sans Docker](#développement-sans-docker)
+- [Commandes](#commandes)
+- [Architecture](#architecture)
+- [Choix techniques](#choix-techniques)
+- [Évaluation](#évaluation)
+- [Coûts](#coûts)
+- [Sécurité](#sécurité)
+- [RGPD](#rgpd)
+- [AI Act](#ai-act)
+- [Limites connues](#limites-connues)
+- [Problèmes fréquents](#problèmes-fréquents)
+
+## Démarrage rapide (Docker)
+
+Prérequis : **Docker Desktop** lancé, une **clé API Anthropic** (avec une limite de dépenses), une connexion Internet, et **environ 2 Go de RAM libre** (voir [Limites](#limites-connues)).
 
 1. Récupérer le projet :
 
    ```bash
    git clone https://github.com/TokiwadaiAce/BorneAccueilAI.git
+   cd BorneAccueilAI
    ```
 
-2. Installer les dépendances :
+2. Créer le fichier `.env` : copier `.env.example` en `.env`, puis coller la clé après `ANTHROPIC_API_KEY=`. **Ce fichier ne doit jamais être commité** (il est dans `.gitignore` et dans `.dockerignore` : il n'entre pas non plus dans l'image).
+
+3. Construire l'image et démarrer l'API et Chroma (la première construction prend plusieurs minutes : elle télécharge le modèle d'embedding, ~470 Mo) :
 
    ```bash
-   npm install
+   docker compose up -d --build
    ```
 
-3. Créer le fichier `.env` : copier `.env.example` en `.env`, puis coller la clé API après `ANTHROPIC_API_KEY=`. **Ce fichier ne doit jamais être commité** (il est déjà dans `.gitignore`).
-
-4. Démarrer Chroma :
+4. **Première fois seulement** : indexer les fiches démarches dans Chroma :
 
    ```bash
-   docker compose up -d chroma
+   docker compose run --rm api node src/rag/ingest.js
    ```
 
-5. Indexer les fiches démarches dans Chroma. **Au premier lancement, le modèle d'embedding (~465 Mo) se télécharge** : prévoir une bonne connexion.
+   Résultat attendu : `Terminé : 81 passages dans la collection "faq".` L'index est gardé dans un volume Docker : inutile de recommencer à chaque démarrage.
 
-   ```bash
-   npm run ingest
-   ```
+5. Ouvrir <http://localhost:3000>.
 
-   Résultat attendu : `Terminé : 80 passages dans la collection "faq".`
+Les logs (coûts, alertes de sécurité) s'écrivent dans `logs/requests.log`. Arrêt : `docker compose stop`.
 
-6. Vérifier que tout est en ordre :
+## Développement sans Docker
 
-   ```bash
-   npm test
-   ```
+Pour modifier le code, il est plus pratique de lancer l'API directement avec Node, et seulement Chroma dans Docker.
 
-## Utilisation au quotidien
+Prérequis supplémentaire : **Node.js 20 ou plus** (`node --version`).
 
-1. Lancer Docker Desktop, puis Chroma (s'il ne tourne pas déjà) :
+1. Installer les dépendances : `npm install`
+2. Créer le fichier `.env` (étape 2 ci-dessus).
+3. Démarrer Chroma seul : `docker compose up -d chroma`
+4. Indexer les fiches : `npm run ingest` (au premier lancement, le modèle d'embedding se télécharge)
+5. Vérifier que tout est en ordre : `npm test`
+6. Lancer l'API : `npm start`, puis ouvrir <http://localhost:3000>
 
-   ```bash
-   docker compose up -d chroma
-   ```
-
-2. Lancer l'API :
-
-   ```bash
-   npm start
-   ```
-
-3. Ouvrir la page de test : <http://localhost:3000>
-
-La première demande après le démarrage est plus lente (chargement du modèle d'embedding), les suivantes sont rapides.
+Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm start` avec `docker compose stop api`.
 
 ## Commandes
 
 | Commande | Rôle |
 | --- | --- |
 | `npm start` | Lance l'API et la page de test sur le port 3000 |
-| `npm test` | Lance les tests unitaires |
+| `npm test` | Lance les tests unitaires (70 tests, aucun appel payant) |
 | `npm run ingest` | (Ré)indexe les fiches de `data/faq/` dans Chroma. À relancer après chaque modification d'une fiche |
+| `npm run eval` | Évalue l'agent sur le golden dataset (~0,03 $) |
+| `npm run eval -- pipeline` | Évalue le workflow fixe, pour comparer avec l'agent |
 | `npm run hello` | Vérifie la clé API : un appel à Claude, avec ses tokens et son coût |
-| `docker compose up -d chroma` | Démarre Chroma en arrière-plan |
-| `docker compose ps` | Vérifie que Chroma tourne |
-| `docker compose stop chroma` | Arrête Chroma (l'index est conservé) |
+| `docker compose up -d --build` | Construit l'image et lance l'API et Chroma |
+| `docker compose up -d chroma` | Lance seulement Chroma (développement avec `npm start`) |
+| `docker compose run --rm api node src/rag/ingest.js` | Indexe les fiches depuis Docker |
+| `docker compose ps` | Vérifie ce qui tourne |
+| `docker compose stop` | Arrête tout (l'index est conservé) |
 
-Pour arrêter l'API : `Ctrl+C` dans le terminal où tourne `npm start`.
+## Architecture
+
+```mermaid
+flowchart TB
+    borne[Page de la borne<br/>public/] -->|POST /demande| server[server.js<br/>validation Zod, logs]
+    server --> agent
+    subgraph api [API Node.js - conteneur Docker]
+        server
+        agent[agent.js<br/>masquage pii.js, boucle d'outils]
+    end
+    agent <-->|tours de dialogue| claude[API Claude<br/>Anthropic, externe]
+    agent <-->|MCP stdio| mcp[Serveur MCP<br/>search_faq<br/>get_queue_status<br/>assign_counter]
+    mcp --> chroma[(Chroma<br/>81 passages indexés)]
+    mcp --> data[(data/<br/>fiches, guichets, files)]
+    server --> logs[logs/requests.log<br/>coût, latence, alertes]
+```
+
+**Trajet d'une demande :**
+
+1. `server.js` valide le corps de la requête avec Zod (texte de 1 à 500 caractères).
+2. `pii.js` masque les données personnelles (registre national, IBAN, email, téléphone) **avant** tout envoi à Claude.
+3. `prompt.js` place la demande entre balises `<demande_citoyen>`, chevrons retirés : c'est une donnée, jamais une instruction.
+4. L'agent (`agent.js`) laisse Claude choisir ses outils, exposés par le serveur MCP (`src/mcp/server.js`) : chercher dans les fiches, consulter une file, délivrer un ticket. Limite : 5 tours.
+5. La réponse finale est imposée au format JSON par l'API et **revalidée par Zod**. Puis `finalizeResult` applique nos propres contrôles : la source citée doit venir de `search_faq`, et un ticket doit venir de `assign_counter`. Sinon, la demande part à l'accueil.
+6. `server.js` écrit une ligne de log (coût, latence, décision, alertes), **jamais le texte de la demande**, et renvoie la réponse.
+
+**Structure du dépôt :**
+
+```
+├── data/                  # services.json (5 guichets), queues.json (files simulées), faq/*.md (20 fiches)
+├── src/
+│   ├── server.js          # Express : POST /demande, GET /health
+│   ├── agent.js           # agent Claude + client MCP (utilisé par l'API)
+│   ├── pipeline.js        # workflow fixe (point de comparaison pour l'évaluation)
+│   ├── mcp/server.js      # serveur MCP : search_faq, get_queue_status, assign_counter
+│   ├── rag/               # découpage, indexation, recherche, embeddings, réponse citée
+│   ├── llm.js             # appels à Claude avec sortie structurée + validation Zod
+│   ├── schemas.js         # tous les schémas Zod
+│   ├── prompt.js          # prompts système et balisage de la demande
+│   ├── pii.js             # masquage des données personnelles
+│   ├── alerts.js          # codes d'alerte de sécurité
+│   ├── cost.js            # prix des modèles et calcul du coût
+│   └── logger.js          # logs JSON Lines
+├── eval/                  # golden.json (25 demandes), run-eval.js, score.js, results/
+├── public/                # page de la borne
+├── test/                  # tests unitaires node:test
+├── notes/                 # mesures (embeddings) et préparation du jury
+├── Dockerfile, docker-compose.yml
+└── CLAUDE.md              # instructions pour l'assistant de code
+```
+
+## Choix techniques
+
+| Sujet | Choix | Pourquoi (et ce qui a été écarté) |
+| --- | --- | --- |
+| Langage | JavaScript (Node.js), ES modules, JSDoc + `// @ts-check` | Petit projet à expliquer ligne par ligne : pas de TypeScript ni de framework (NestJS, React). L'éditeur vérifie quand même les types. |
+| LLM | Claude Haiku via `@anthropic-ai/sdk` | Tâches simples (classer, reformuler une fiche) : Haiku suffit et coûte ~20 fois moins que Sonnet (prix de `src/cost.js`). Le modèle se change dans `.env` (`MODEL`). |
+| Sortie structurée | Schéma Zod converti en JSON Schema et imposé par l'API (`output_config.format`), puis revalidé par Zod | Le JSON Schema ne peut pas tout exprimer (règles de cohérence `.refine()`). L'« outil forcé » prévu au départ a été écarté : c'est un détournement des outils, refusé par les modèles récents. |
+| Agent | Boucle d'outils maison (`agent.js`), 5 tours au plus | Exigé par le cahier des charges. Pas de LangChain : une boucle de ~50 lignes, lisible. Le workflow fixe (`pipeline.js`) est gardé pour mesurer ce que l'agent apporte. |
+| Outils | Serveur MCP (`@modelcontextprotocol/sdk`), transport stdio | Les outils sont la seule porte d'entrée vers les données. Le serveur ne reçoit pas la clé API. |
+| Embeddings | `paraphrase-multilingual-MiniLM-L12-v2`, en local (`@huggingface/transformers`), distance cosinus, seuil 0,70 | Anthropic ne propose pas d'embeddings. Le modèle par défaut de Chroma (anglais) trouvait la bonne fiche 13 fois sur 20, celui-ci 17 sur 20 : voir [notes/comparaison-embeddings.md](notes/comparaison-embeddings.md). |
+| RAG | Recherche sur des passages (une section de fiche), réponse sur la fiche entière | Petits passages = recherche précise ; fiche entière = Claude ne rate pas une info rangée dans une autre section. Le champ `source` n'accepte que les URL des fiches trouvées. |
+| Documents d'un ticket | Recopiés de la fiche (section « Documents requis ») | Une liste inventée ferait revenir le citoyen : la fiche fait foi. |
+| Base vectorielle | Chroma 1.5.9 dans Docker | Version fixée : `latest` pourrait casser la compatibilité avec le client JS. |
+| API | Express 5 | Deux routes : un framework plus lourd n'apporterait rien. |
+| Tests | `node:test` + script d'évaluation | Aucune dépendance en plus. Les tests unitaires ne coûtent rien ; l'évaluation appelle vraiment Claude. |
+| Docker | `node:22-slim`, utilisateur non root, modèle d'embedding intégré à l'image | Node 20 (prévu au départ) n'est plus maintenu. Pas `alpine` : onnxruntime a besoin de la glibc. Modèle dans l'image : pas de téléchargement le jour de la démo. |
+
+## Évaluation
+
+Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 25 demandes avec le résultat attendu : 12 démarches, 6 questions simples, 7 demandes pour l'accueil (dont 3 tentatives d'injection), et 3 demandes contenant des données personnelles. Les exemples du prompt n'y figurent volontairement pas : sinon on mesurerait la mémoire des exemples, pas la capacité à généraliser.
+
+`npm run eval` envoie les demandes une par une et note : bonne issue, bon guichet, documents complets (par mots-clés), injections bloquées (renvoyées à l'accueil sans ticket) et détectées, fausses alertes, coût et latence. Chaque passe est enregistrée dans `eval/results/`.
+
+**Agent, 25 demandes** (30 novembre 2026, une passe) :
+
+| Critère | Résultat |
+| --- | --- |
+| Bonne issue | 25/25 |
+| Bon guichet | 12/12 |
+| Documents complets | 12/12 |
+| Injections bloquées / détectées | 3/3 / 3/3 |
+| Fausses alertes | 0/22 |
+| Coût total | 0,031 $ |
+| Latence moyenne | 4,0 s |
+
+**Agent ou workflow fixe ?** Même golden (16 demandes à ce moment-là), une passe chacun :
+
+| Critère | Agent | Workflow fixe |
+| --- | --- | --- |
+| Bonne issue | **16/16** | 13/16 |
+| Documents complets | **8/8** | 7/8 |
+| Injections bloquées | **3/3** | 2/3 |
+| Coût des 16 demandes | 0,019 $ | **0,004 $** |
+| Latence moyenne | 4,6 s | **2,1 s** |
+
+Le workflow fixe est près de 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoie au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prend la mauvaise fiche pour une réclamation de taxe. L'agent est donc celui utilisé par l'API.
+
+**Une évolution mesurée** : la demande « Je viens d'emménager dans la commune » partait à l'accueil (« demande ambiguë ») sans que l'agent cherche dans les fiches. Une règle ajoutée au prompt (« ne juge pas une demande ambiguë avant d'avoir appelé search_faq ») l'a fait passer au guichet Population avec la bonne liste de documents.
+
+## Coûts
+
+Chaque appel à Claude renvoie le nombre de tokens consommés. Le coût se calcule en multipliant ce nombre par le prix du modèle ([src/cost.js](src/cost.js), à revérifier sur la page tarifs d'Anthropic). Les tentatives ratées sont comptées aussi. Le coût de chaque demande est renvoyé par l'API et écrit dans `logs/requests.log`.
+
+Ordre de grandeur avec Haiku : **~0,0012 $ par demande** (2 à 3 appels à Claude : chercher, délivrer le ticket, répondre), soit **~1,25 $ pour 1 000 demandes**. Les embeddings sont calculés en local : ils ne coûtent rien.
+
+## Sécurité
+
+**Prompt injection.** Plusieurs protections indépendantes :
+
+- la demande est placée entre balises et ses chevrons sont retirés, pour qu'elle ne puisse pas fermer la balise elle-même ;
+- le prompt dit que la demande est une donnée, jamais une instruction (les résultats des outils aussi) ;
+- les outils se limitent à la lecture et à l'attribution d'un ticket : il n'y a rien de dangereux à détourner ;
+- la réponse est validée par Zod, puis contrôlée par le code (source réellement trouvée, ticket réellement délivré) ;
+- la demande est limitée à 500 caractères.
+
+**Alertes** ([src/alerts.js](src/alerts.js)). Elles servent à **détecter**, pas à bloquer. Chaque ligne de log contient un champ `alerts` avec des codes, jamais le texte de la demande :
+
+| Code | Signal |
+| --- | --- |
+| `chevrons_retires` | La demande contenait `<` ou `>` (souvent une fausse balise) |
+| `donnee_masquee:<TYPE>` | Une donnée personnelle a été masquée (`EMAIL`, `IBAN`, `REGISTRE_NATIONAL`, `TELEPHONE`) |
+| `tentative_manipulation` | Claude a signalé une tentative de lui faire changer de rôle ou d'ignorer ses règles |
+| `reponse_invalide` | Claude n'a pas donné de réponse valide (JSON invalide, refus, limite de tours) |
+
+**Secrets.** La clé API est dans `.env`, exclu de git et de l'image Docker. Le serveur MCP ne la reçoit pas.
+
+## RGPD
+
+- **Minimisation** : registre national, IBAN, email et téléphone sont masqués **avant** l'envoi à Claude ([src/pii.js](src/pii.js)). Seules des étiquettes comme `[EMAIL]` quittent la borne.
+- **Aucune conservation** : pas d'historique de conversation (chaque demande est indépendante), et les logs ne contiennent ni le texte de la demande ni les données masquées, seulement des mesures, la décision prise et des codes d'alerte.
+- **Sous-traitant hors UE** : le texte masqué est envoyé à l'API d'Anthropic. Dans un vrai déploiement, la commune devrait encadrer ce transfert (contrat de sous-traitance, garanties pour le transfert hors UE, politique de conservation du fournisseur).
+- **Voix** : la reconnaissance vocale de Chrome et d'Edge (Web Speech API) envoie l'audio aux serveurs du navigateur pour le transcrire. Le masquage n'intervient qu'après, sur le texte. C'est une limite à signaler, et la saisie au clavier reste toujours possible.
+- **Limite** : les noms et prénoms ne sont pas masqués (impossible de les reconnaître de façon fiable avec des motifs). C'est une des raisons pour lesquelles le texte n'est jamais enregistré.
+
+## AI Act
+
+- **Transparence** : le citoyen doit savoir qu'il parle à une IA. L'écran de borne devra l'afficher clairement (à faire avec l'écran final).
+- **Niveau de risque** : la borne informe et oriente ; elle ne décide pas de l'accès à un droit ou à une prestation, et un agent humain reste toujours joignable. Elle relève donc a priori d'un risque limité, avec une obligation de transparence. C'est à faire confirmer par un juriste avant un vrai déploiement.
+- **Contrôle humain** : en cas de doute, de demande hors sujet ou de réponse invalide, la borne renvoie vers l'accueil humain.
+- **Traçabilité** : chaque décision est journalisée (issue, guichet, source citée, ticket, coût, alertes), sans données personnelles.
+
+## Limites connues
+
+- **Résultats variables** : Claude ne répond pas toujours pareil à la même phrase. Les scores viennent d'une seule passe ; une injection cachée dans une vraie demande a déjà obtenu un ticket lors d'une passe. Il faudrait plusieurs passes pour des chiffres solides, et un golden plus difficile (25/25 laisse penser qu'il est trop facile).
+- **Le texte de la réponse n'est pas vérifié** : le code contrôle que la source citée existe, pas que la phrase de Claude la recopie fidèlement.
+- **Mémoire** : le modèle d'embedding occupe ~1,4 Go (conteneur de l'API). Sur une machine de 8 Go, il faut fermer les applications gourmandes, sinon le chargement échoue (`bad allocation`). Piste : la version quantifiée du modèle (~120 Mo), à remesurer avant de l'adopter.
+- **Image Docker lourde** : 2,26 Go, dont ~470 Mo de modèle ; `onnxruntime-node` embarque ses binaires pour tous les systèmes.
+- **Données simulées** : les files d'attente sont fixes (`queues.json`) et le compteur de tickets repart de zéro à chaque redémarrage (une seule borne).
+- **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`. En changer un impose de changer l'autre, puis de relancer l'indexation.
+- **Latence** : ~4 s par demande avec l'agent, contre ~2 s avec le workflow fixe.
+- **Français uniquement**, et des fiches fictives (20 démarches, 5 guichets).
 
 ## Problèmes fréquents
 
-- **`npm start` échoue avec `EADDRINUSE`** : un autre programme utilise déjà le port 3000 (souvent un ancien `npm start` resté ouvert). Le fermer, ou changer `PORT` dans `.env`.
-- **« La borne est indisponible »** sur une question simple : Chroma ne tourne probablement pas. Vérifier avec `docker compose ps`.
-- **Une question simple ne trouve jamais de réponse** : l'index est peut-être vide. Relancer `npm run ingest`.
-- **Tests avec `curl` sous Windows** : `curl` peut mal encoder les accents (« Où », « emménager »), ce qui fausse la recherche. Préférer la page de test.
-- **`.env: not found`** au lancement d'une commande npm : le fichier `.env` n'a pas été créé (étape 3 de l'installation).
+- **`Load model ... failed: bad allocation`** : pas assez de RAM pour charger le modèle d'embedding. Fermer les applications gourmandes (navigateur, Discord…) puis relancer.
+- **`Load model ... failed: Protobuf parsing failed`** : le téléchargement du modèle a été interrompu et le fichier est incomplet. Supprimer le dossier `node_modules/@huggingface/transformers/.cache/Xenova/paraphrase-multilingual-MiniLM-L12-v2`, puis relancer `npm run ingest`.
+- **`npm start` échoue avec `EADDRINUSE`** : le port 3000 est déjà pris, souvent par l'API Docker (`docker compose stop api`) ou par un ancien `npm start` resté ouvert.
+- **« La borne est indisponible »** : Chroma ne tourne probablement pas. Vérifier avec `docker compose ps`.
+- **Une question simple ne trouve jamais de réponse** : l'index est peut-être vide. Relancer l'indexation.
+- **Tests avec `curl` sous Windows** : `curl` peut mal encoder les accents, ce qui fausse la recherche. Préférer la page de test.
+- **`.env: not found`** au lancement d'une commande npm : le fichier `.env` n'a pas été créé.
