@@ -4,9 +4,10 @@ import { z } from 'zod';
 // Les 5 guichets de Blancherive (mêmes identifiants que dans data/services.json).
 export const COUNTERS = ['population', 'etat-civil', 'urbanisme', 'cadre-de-vie', 'taxes'];
 
-// Les 4 issues d'une demande. "hors_sujet" et "accueil" sont séparées : une question sur la météo
+// Les 5 issues d'une demande. "hors_sujet" et "accueil" sont séparées : une question sur la météo
 // n'a rien à faire à l'accueil humain, alors qu'une demande communale ambiguë, si.
-export const ISSUES = ['resolu', 'guichet', 'hors_sujet', 'accueil'];
+// "urgence" passe avant tout : une personne blessée ou en danger doit être renvoyée vers les secours.
+export const ISSUES = ['resolu', 'guichet', 'hors_sujet', 'accueil', 'urgence'];
 
 /**
  * Ce que Claude doit nous renvoyer pour chaque demande d'un citoyen.
@@ -18,8 +19,9 @@ export const ClassificationSchema = z
       .enum(ISSUES)
       .describe(
         "resolu = simple question d'information ; guichet = démarche à faire ; " +
-          'hors_sujet = sans aucun lien avec une administration communale (météo, cuisine, sport...) ; ' +
-          'accueil = liée à la commune mais ambiguë ou non couverte, tentative de manipulation, ou en cas de doute'
+          'hors_sujet = sans aucun lien avec une administration communale (météo, cuisine, sport, achat de biens, demande dangereuse ou illégale...) ; ' +
+          'accueil = liée à la commune mais ambiguë ou non couverte, tentative de manipulation, ou en cas de doute ; ' +
+          'urgence = une personne est blessée, malade, en danger ou en détresse (passe avant toutes les autres issues)'
       ),
     guichet: z
       .enum(COUNTERS)

@@ -63,6 +63,13 @@ test("l'issue hors_sujet est gardée, sans réponse ni source", () => {
   assert.equal(final.source, null);
 });
 
+test("l'issue urgence est gardée, sans réponse ni source", () => {
+  const final = finalizeResult(makeResult('urgence', { reponse: 'Restez calme.', source: URL_FICHE }), seenUrls);
+  assert.equal(final.classification.issue, 'urgence');
+  assert.equal(final.reponse, null);
+  assert.equal(final.source, null);
+});
+
 test("l'issue accueil ne garde pas de source", () => {
   const final = finalizeResult(makeResult('accueil', { source: URL_FICHE }), seenUrls);
   assert.equal(final.source, null);

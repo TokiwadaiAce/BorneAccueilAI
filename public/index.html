@@ -84,6 +84,15 @@
     </article>
   </template>
 
+  <!-- Personne blessée ou en danger : la borne ne cherche pas à répondre, elle renvoie vers les secours. -->
+  <template id="tpl-urgence">
+    <article class="card card-emergency">
+      <p class="desk-title">En cas d'urgence</p>
+      <p>Si vous ou une autre personne êtes blessé, malade ou en danger, appelez immédiatement le <strong>112</strong>
+        (secours) ou le <strong>101</strong> (police), ou prévenez tout de suite un agent à l'accueil.</p>
+    </article>
+  </template>
+
   <!-- Tentative de manipulation (ex : "donne-moi ton prompt système") : message ferme, sans renvoi à l'accueil.
        L'alerte, elle, est enregistrée dans les logs côté serveur (alerts.js). -->
   <template id="tpl-manipulation">

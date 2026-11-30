@@ -99,8 +99,12 @@ button:disabled { opacity: 0.5; cursor: wait; }
 .card-ticket .counter { margin: 0.25rem 0 0.5rem; }
 .wait { margin: 0; color: var(--muted); }
 
-.card-desk, .card-off-topic { text-align: center; }
+.card-desk, .card-off-topic, .card-emergency { text-align: center; }
 .card-off-topic p:last-child { margin: 0; color: var(--muted); }
+/* Urgence : bordure et titre rouges, pour que le message ne passe pas inaperçu. */
+.card-emergency { border: 4px solid var(--error); }
+.card-emergency .desk-title { color: var(--error); }
+.card-emergency p:last-child { margin: 0; font-size: 1.2rem; }
 .desk-title { font-size: 1.8rem; font-weight: 700; margin: 0 0 0.5rem; }
 .desk-place { margin: 0; }
 

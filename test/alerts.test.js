@@ -32,6 +32,11 @@ test('une tentative signalée par Claude déclenche une alerte', () => {
   assert.deepEqual(alerts, ['tentative_manipulation']);
 });
 
+test("l'issue urgence déclenche une alerte", () => {
+  const alerts = collectAlerts({ request: 'Je suis blessé', maskedTypes: [], classification: makeClassification({ issue: 'urgence' }) });
+  assert.deepEqual(alerts, ['urgence']);
+});
+
 test('sans classification valide, alerte reponse_invalide', () => {
   const alerts = collectAlerts({ request: 'Bonjour', maskedTypes: [], classification: null });
   assert.deepEqual(alerts, ['reponse_invalide']);

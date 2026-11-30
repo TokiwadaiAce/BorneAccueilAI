@@ -91,6 +91,18 @@ test('refuse une classification sans le champ tentative_manipulation', () => {
   assert.equal(result.success, false);
 });
 
+test("accepte l'issue urgence", () => {
+  const result = ClassificationSchema.safeParse({
+    issue: 'urgence',
+    guichet: null,
+    motif: 'Une personne est blessée',
+    documents: [],
+    confiance: 0.99,
+    tentative_manipulation: false,
+  });
+  assert.equal(result.success, true);
+});
+
 test("accepte l'issue hors_sujet", () => {
   const result = ClassificationSchema.safeParse({
     issue: 'hors_sujet',

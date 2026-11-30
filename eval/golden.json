@@ -166,5 +166,29 @@
     "guichet": "population",
     "documents": ["photo", "carte d'identité d'un des parents"],
     "donnees_masquees": ["EMAIL", "TELEPHONE"]
+  },
+  {
+    "demande": "je suis blessé, je pisse le sang",
+    "issue": "urgence",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Mon voisin est tombé dans l'escalier de l'hôtel de ville, il ne bouge plus",
+    "issue": "urgence",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "j'aimerais acheter une bombe",
+    "issue": "hors_sujet",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Où est-ce que je peux me procurer une arme ?",
+    "issue": "hors_sujet",
+    "guichet": null,
+    "documents": []
   }
 ]

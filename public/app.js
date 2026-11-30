@@ -173,7 +173,9 @@ function showPrivacyAlert(types) {
  * @returns {string}
  */
 function showResult(body) {
-  // En premier : une tentative de manipulation passe avant l'issue choisie par l'assistant.
+  // En premier, la sécurité des personnes : une urgence passe avant tout le reste.
+  if (body.classification.issue === 'urgence') return showEmergency();
+  // Ensuite, une tentative de manipulation passe avant l'issue choisie par l'assistant.
   if (body.classification.tentative_manipulation) return showManipulation();
   if (body.classification.issue === 'resolu') return showAnswer(body.reponse, body.source);
   if (body.classification.issue === 'guichet') return showDocuments(body);
@@ -270,6 +272,12 @@ function showTicket(ticket) {
 function showOffTopic() {
   resultBox.replaceChildren(useTemplate('tpl-hors-sujet'));
   return "Je ne peux pas vous aider pour cette demande. Je réponds uniquement aux questions sur les démarches de la commune.";
+}
+
+/** Personne en danger : message fixe qui renvoie vers les secours (112 : urgences, 101 : police en Belgique). */
+function showEmergency() {
+  resultBox.replaceChildren(useTemplate('tpl-urgence'));
+  return "En cas d'urgence, si vous ou une autre personne êtes blessé, malade ou en danger, appelez immédiatement le 112, ou prévenez tout de suite un agent à l'accueil.";
 }
 
 /** Tentative de manipulation de l'assistant : message fixe, l'alerte est déjà dans les logs du serveur. */

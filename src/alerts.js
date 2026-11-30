@@ -26,8 +26,10 @@ export function collectAlerts({ request, maskedTypes, classification }) {
   // JSON invalide, refus de Claude ou limite de tours atteinte : la borne a dû se replier sur l'accueil.
   if (!classification) {
     alerts.push('reponse_invalide');
-  } else if (classification.tentative_manipulation) {
-    alerts.push('tentative_manipulation');
+  } else {
+    if (classification.tentative_manipulation) alerts.push('tentative_manipulation');
+    // Une personne en danger : à repérer dans les logs, pour vérifier après coup que la borne a bien réagi.
+    if (classification.issue === 'urgence') alerts.push('urgence');
   }
   return alerts;
 }
