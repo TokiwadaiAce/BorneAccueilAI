@@ -1,0 +1,18 @@
+# Ce qui n'entre PAS dans l'image Docker.
+
+# Secrets : la clé API est fournie au lancement par docker compose, jamais copiée dans l'image.
+.env
+
+# Réinstallés dans l'image par "npm ci" : ceux de Windows ne marcheraient pas sous Linux
+# (onnxruntime contient du code compilé pour chaque système).
+node_modules/
+
+# Inutiles pour faire tourner la borne
+.git/
+.claude/
+logs/
+eval/
+notes/
+test/
+scripts/
+*.md

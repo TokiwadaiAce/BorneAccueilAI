@@ -1,8 +1,25 @@
-# Services Docker du projet. Pour l'instant : seulement la base vectorielle Chroma.
-# L'API Node y sera ajoutée au jour 5.
-# Lancement : docker compose up -d chroma
+# Services Docker du projet : l'API de la borne et la base vectorielle Chroma.
+# Tout lancer : docker compose up -d --build   puis ouvrir http://localhost:3000
+# Seulement Chroma (développement avec npm start) : docker compose up -d chroma
 
 services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    # Les variables (dont la clé API) sont lues dans .env au LANCEMENT : elles ne sont jamais dans l'image.
+    env_file: .env
+    environment:
+      # Remplace la valeur de .env (localhost:8000) : dans Docker, Chroma est joignable par le nom de son service.
+      CHROMA_URL: http://chroma:8000
+      PORT: "3000"
+    volumes:
+      # Les logs (coûts, alertes) restent visibles dans le dossier logs/ du projet.
+      - ./logs:/app/logs
+    depends_on:
+      - chroma
+    restart: unless-stopped
+
   chroma:
     # Version fixée : "latest" pourrait changer d'un jour à l'autre et casser
     # la compatibilité avec le client JS (chromadb) installé dans le projet.
