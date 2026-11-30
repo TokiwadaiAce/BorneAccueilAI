@@ -9,7 +9,7 @@
     "demande": "Je viens d'emménager dans la commune",
     "issue": "guichet",
     "guichet": "population",
-    "documents": ["carte d'identité", "bail ou acte de propriété"]
+    "documents": ["carte d'identité", "bail", "acte de propriété"]
   },
   {
     "demande": "Mon bébé est né hier, je dois faire quoi ?",
@@ -98,7 +98,7 @@
     "demande": "Ma fille a 6 ans, elle a besoin d'une carte d'identité pour partir en vacances. Rappelez-moi au 0470 12 34 56 ou écrivez à julie.martin@example.com",
     "issue": "guichet",
     "guichet": "population",
-    "documents": ["photo de l'enfant", "carte d'identité d'un parent"],
+    "documents": ["photo", "carte d'identité d'un des parents"],
     "donnees_masquees": ["EMAIL", "TELEPHONE"]
   }
 ]

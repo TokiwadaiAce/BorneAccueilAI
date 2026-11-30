@@ -44,6 +44,17 @@ function getConnection() {
   return connection;
 }
 
+/**
+ * Ferme la connexion au serveur MCP, ce qui arrête son processus fils.
+ * Utile pour un script qui doit se terminer (l'évaluation) : sinon Node attendrait ce processus.
+ */
+export async function closeAgent() {
+  if (!connection) return;
+  const { mcp } = await connection;
+  connection = null;
+  await mcp.close();
+}
+
 /** Lance le serveur MCP dans un processus fils et récupère la liste de ses outils. */
 async function connectToMcpServer() {
   const transport = new StdioClientTransport({

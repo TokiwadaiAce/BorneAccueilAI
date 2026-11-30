@@ -161,4 +161,6 @@ export const GoldenEntrySchema = z
     path: ['guichet'],
   });
 
+/** @typedef {z.infer<typeof GoldenEntrySchema>} GoldenEntry */
+
 export const GoldenSchema = z.array(GoldenEntrySchema);

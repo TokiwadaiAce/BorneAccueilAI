@@ -11,6 +11,7 @@
     "start": "node --env-file=.env src/server.js",
     "test": "node --test",
     "ingest": "node --env-file=.env src/rag/ingest.js",
+    "eval": "node --env-file=.env eval/run-eval.js",
     "hello": "node --env-file=.env scripts/hello-claude.js"
   },
   "dependencies": {
