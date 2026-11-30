@@ -175,6 +175,7 @@ function showPrivacyAlert(types) {
 function showResult(body) {
   if (body.classification.issue === 'resolu') return showAnswer(body.reponse, body.source);
   if (body.classification.issue === 'guichet') return showDocuments(body);
+  if (body.classification.issue === 'hors_sujet') return showOffTopic();
   return showDesk();
 }
 
@@ -261,6 +262,12 @@ function showTicket(ticket) {
   fill(card, '.wait', `Attente estimée : environ ${ticket.attenteEstimeeMinutes} minutes`);
   resultBox.replaceChildren(card);
   return `Votre ticket est le ${ticket.ticket}, pour le guichet ${counter.nom}. L'attente est d'environ ${ticket.attenteEstimeeMinutes} minutes.`;
+}
+
+/** Demande sans lien avec la commune : message fixe, pas de renvoi vers l'accueil. */
+function showOffTopic() {
+  resultBox.replaceChildren(useTemplate('tpl-hors-sujet'));
+  return "Je ne peux pas vous aider pour cette demande. Je réponds uniquement aux questions sur les démarches de la commune.";
 }
 
 function showDesk() {

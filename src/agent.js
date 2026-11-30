@@ -221,5 +221,6 @@ export function finalizeResult(result, seenUrls) {
   if (classification.issue === 'guichet') {
     return source ? { classification, reponse: null, source } : fallback;
   }
+  // "accueil" et "hors_sujet" : l'écran affiche un message fixe, sans réponse ni source.
   return { classification, reponse: null, source: null };
 }

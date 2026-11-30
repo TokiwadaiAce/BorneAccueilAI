@@ -35,7 +35,7 @@ try {
       latencyMs: Date.now() - start,
     };
     rows.push(row);
-    console.log(`${row.issue && row.guichet !== false ? '✓' : '✗'} ${row.obtenu.issue.padEnd(8)} ${String(row.obtenu.guichet ?? '').padEnd(11)} ${entry.demande.slice(0, 60)}`);
+    console.log(`${row.issue && row.guichet !== false ? '✓' : '✗'} ${row.obtenu.issue.padEnd(10)} ${String(row.obtenu.guichet ?? '').padEnd(11)} ${entry.demande.slice(0, 60)}`);
   }
 } finally {
   // Arrête le serveur MCP de l'agent, même si une demande a planté : sinon le script ne se termine pas.

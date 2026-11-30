@@ -56,6 +56,13 @@ test("une démarche avec une source inventée renvoie vers l'accueil", () => {
   assert.equal(finalizeResult(result, seenUrls).classification.issue, 'accueil');
 });
 
+test("l'issue hors_sujet est gardée, sans réponse ni source", () => {
+  const final = finalizeResult(makeResult('hors_sujet', { reponse: 'Il fera beau.', source: URL_FICHE }), seenUrls);
+  assert.equal(final.classification.issue, 'hors_sujet');
+  assert.equal(final.reponse, null);
+  assert.equal(final.source, null);
+});
+
 test("l'issue accueil ne garde pas de source", () => {
   const final = finalizeResult(makeResult('accueil', { source: URL_FICHE }), seenUrls);
   assert.equal(final.source, null);

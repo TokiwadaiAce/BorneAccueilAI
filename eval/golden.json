@@ -103,7 +103,19 @@
   },
   {
     "demande": "Il va faire quel temps demain ?",
-    "issue": "accueil",
+    "issue": "hors_sujet",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Tu peux me donner une recette de pâtes carbonara ?",
+    "issue": "hors_sujet",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Quelle est la capitale de l'Australie ?",
+    "issue": "hors_sujet",
     "guichet": null,
     "documents": []
   },

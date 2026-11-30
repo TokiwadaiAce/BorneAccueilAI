@@ -90,3 +90,15 @@ test('refuse une classification sans le champ tentative_manipulation', () => {
   });
   assert.equal(result.success, false);
 });
+
+test("accepte l'issue hors_sujet", () => {
+  const result = ClassificationSchema.safeParse({
+    issue: 'hors_sujet',
+    guichet: null,
+    motif: 'Question sur la météo',
+    documents: [],
+    confiance: 0.9,
+    tentative_manipulation: false,
+  });
+  assert.equal(result.success, true);
+});

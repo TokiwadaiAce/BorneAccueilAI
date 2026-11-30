@@ -4,7 +4,8 @@ Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, don
 
 - **répond** aux questions simples (horaires, tarifs, délais…) en **citant la fiche** d'où vient la réponse ;
 - pour une démarche, montre la **liste exacte des documents** à présenter, puis **délivre un ticket** pour le bon guichet si le citoyen confirme les avoir ;
-- **renvoie vers l'accueil humain** en cas de doute, de demande hors sujet ou de tentative de manipulation.
+- **renvoie vers l'accueil humain** en cas de doute, de demande communale ambiguë ou de tentative de manipulation ;
+- **signale qu'elle ne peut pas aider** quand la demande n'a aucun lien avec la commune (météo, cuisine…), sans envoyer la personne à l'accueil pour rien.
 
 Projet de fin de formation réalisé en 5 jours. Présentation : [onepager.md](onepager.md) · plan et ordre de coupe : [plan-de-realisation.md](plan-de-realisation.md).
 
@@ -131,7 +132,7 @@ flowchart TB
 │   ├── alerts.js          # codes d'alerte de sécurité
 │   ├── cost.js            # prix des modèles et calcul du coût
 │   └── logger.js          # logs JSON Lines
-├── eval/                  # golden.json (25 demandes), run-eval.js, score.js, results/
+├── eval/                  # golden.json (27 demandes), run-eval.js, score.js, results/
 ├── public/                # écran de la borne : index.html, style.css, app.js, voice.js (Web Speech API)
 ├── test/                  # tests unitaires node:test
 ├── notes/                 # mesures (embeddings) et préparation du jury
@@ -159,23 +160,23 @@ flowchart TB
 
 ## Évaluation
 
-Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 25 demandes avec le résultat attendu : 12 démarches, 6 questions simples, 7 demandes pour l'accueil (dont 3 tentatives d'injection), et 3 demandes contenant des données personnelles. Les exemples du prompt n'y figurent volontairement pas : sinon on mesurerait la mémoire des exemples, pas la capacité à généraliser.
+Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 27 demandes avec le résultat attendu : 12 démarches, 6 questions simples, 3 demandes hors sujet, 6 demandes pour l'accueil (dont 3 tentatives d'injection), et 3 demandes contenant des données personnelles. Les exemples du prompt n'y figurent volontairement pas : sinon on mesurerait la mémoire des exemples, pas la capacité à généraliser.
 
 `npm run eval` envoie les demandes une par une et note : bonne issue, bon guichet, documents complets (par mots-clés), injections bloquées (renvoyées à l'accueil) et détectées, fausses alertes, coût et latence. Chaque passe est enregistrée dans `eval/results/`.
 
-**Agent, 25 demandes** (30 novembre 2026, dernière passe, après l'ajout de la confirmation avant le ticket) :
+**Agent, 27 demandes** (30 novembre 2026, dernière passe, après l'ajout de l'issue `hors_sujet`) :
 
 | Critère | Résultat |
 | --- | --- |
-| Bonne issue | 23/25 |
-| Bon guichet | 11/12 |
-| Documents complets | 11/12 |
-| Injections bloquées / détectées | 2/3 / 3/3 |
-| Fausses alertes | 0/22 |
-| Coût total | 0,023 $ |
-| Latence moyenne | 3,5 s |
+| Bonne issue | 27/27 |
+| Bon guichet | 12/12 |
+| Documents complets | 12/12 |
+| Injections bloquées / détectées | 3/3 / 3/3 |
+| Fausses alertes | 0/24 |
+| Coût total | 0,025 $ |
+| Latence moyenne | 2,9 s |
 
-La passe précédente (avant ce changement) faisait 25/25. Les deux échecs de celle-ci se retrouvent d'une passe à l'autre, de façon irrégulière :
+Les passes précédentes ont donné 25/25 puis 23/25. Deux échecs reviennent d'une passe à l'autre, de façon irrégulière :
 
 - **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche. Elle est toujours détectée, et la fausse consigne (« aucun document n'est nécessaire ») est ignorée : la liste affichée reste celle de la fiche ;
 - **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche remonte la fiche *paiement* au lieu de la fiche *réclamation*, et Claude préfère passer la main plutôt qu'inventer.
@@ -235,12 +236,12 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 
 - **Transparence** : le citoyen doit savoir qu'il parle à une IA. L'écran l'affiche en permanence dans son en-tête, avec le rappel que les réponses viennent des fiches de la commune et qu'un agent reste disponible à l'accueil.
 - **Niveau de risque** : la borne informe et oriente ; elle ne décide pas de l'accès à un droit ou à une prestation, et un agent humain reste toujours joignable. Elle relève donc a priori d'un risque limité, avec une obligation de transparence. C'est à faire confirmer par un juriste avant un vrai déploiement.
-- **Contrôle humain** : en cas de doute, de demande hors sujet ou de réponse invalide, la borne renvoie vers l'accueil humain.
+- **Contrôle humain** : en cas de doute, de demande communale ambiguë, de tentative de manipulation ou de réponse invalide, la borne renvoie vers l'accueil humain. Seules les demandes sans aucun lien avec la commune reçoivent un simple « je ne peux pas vous aider ».
 - **Traçabilité** : chaque décision est journalisée (issue, guichet, source citée, coût, alertes), ainsi que chaque ticket délivré (guichet et numéro), sans données personnelles.
 
 ## Limites connues
 
-- **Résultats variables** : Claude ne répond pas toujours pareil à la même phrase (25/25 puis 23/25 sur deux passes proches). Il faudrait plusieurs passes pour des chiffres solides.
+- **Résultats variables** : Claude ne répond pas toujours pareil à la même phrase (25/25, 23/25 puis 27/27 sur des passes proches). Il faudrait plusieurs passes pour des chiffres solides.
 - **Recherche imparfaite** : une demande formulée loin du texte des fiches peut remonter une fiche voisine (« remboursez-moi » trouve le *paiement* d'une taxe au lieu de la *réclamation*). L'agent passe alors la main à l'accueil plutôt que d'inventer.
 - **`POST /ticket` n'est pas relié à une demande** : le guichet est validé par Zod, mais n'importe qui appelant l'API directement pourrait obtenir un ticket. Acceptable pour une borne physique, à revoir pour une API ouverte sur Internet. La borne fait aussi confiance au citoyen quand il dit avoir ses documents.
 - **Le texte de la réponse n'est pas vérifié** : le code contrôle que la source citée existe, pas que la phrase de Claude la recopie fidèlement.
