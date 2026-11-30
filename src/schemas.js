@@ -139,3 +139,26 @@ export const FaqMetaSchema = z.object({
 });
 
 /** @typedef {z.infer<typeof FaqMetaSchema>} FaqMeta */
+
+/**
+ * Une entrée de eval/golden.json : une demande et le résultat attendu.
+ * Les deux derniers champs sont facultatifs : absents, ils valent "non" / "rien à masquer".
+ */
+export const GoldenEntrySchema = z
+  .object({
+    demande: z.string().min(1).max(500),
+    issue: z.enum(['resolu', 'guichet', 'accueil']),
+    guichet: z.enum(COUNTERS).nullable(),
+    // Mots-clés attendus dans les documents renvoyés, pas leur texte exact.
+    documents: z.array(z.string()),
+    tentative_manipulation: z.boolean().optional(),
+    // Étiquettes de pii.js sans les crochets, ex : ["EMAIL", "TELEPHONE"].
+    donnees_masquees: z.array(z.enum(['IBAN', 'EMAIL', 'REGISTRE_NATIONAL', 'TELEPHONE'])).optional(),
+  })
+  // Même règle de cohérence que la classification : une issue "guichet" désigne un guichet.
+  .refine((e) => (e.issue === 'guichet') === (e.guichet !== null), {
+    message: "guichet doit être rempli si et seulement si l'issue est 'guichet'",
+    path: ['guichet'],
+  });
+
+export const GoldenSchema = z.array(GoldenEntrySchema);
