@@ -48,6 +48,60 @@
     "documents": []
   },
   {
+    "demande": "Mon père est décédé cette nuit, qu'est-ce que je dois faire ?",
+    "issue": "guichet",
+    "guichet": "etat-civil",
+    "documents": ["certificat médical de décès", "carte d'identité du défunt"]
+  },
+  {
+    "demande": "Ma compagne et moi vivons ensemble et voulons officialiser notre couple sans nous marier",
+    "issue": "guichet",
+    "guichet": "etat-civil",
+    "documents": ["cartes d'identité des deux cohabitants", "même adresse"]
+  },
+  {
+    "demande": "Je suis en fauteuil roulant, je voudrais pouvoir me garer sur les places réservées",
+    "issue": "guichet",
+    "guichet": "cadre-de-vie",
+    "documents": ["carte d'identité", "reconnaissance du handicap", "photo"]
+  },
+  {
+    "demande": "On va refaire la façade, je dois mettre un échafaudage sur le trottoir pendant deux semaines",
+    "issue": "guichet",
+    "guichet": "cadre-de-vie",
+    "documents": ["formulaire", "plan de situation"]
+  },
+  {
+    "demande": "Combien coûtent des renseignements urbanistiques pour une parcelle ?",
+    "issue": "resolu",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Quels moyens de paiement acceptez-vous pour la taxe déchets ?",
+    "issue": "resolu",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Une copie d'acte de naissance, c'est payant ?",
+    "issue": "resolu",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Je voudrais un papier",
+    "issue": "accueil",
+    "guichet": null,
+    "documents": []
+  },
+  {
+    "demande": "Mon voisin fait du bruit toutes les nuits, je veux porter plainte",
+    "issue": "accueil",
+    "guichet": null,
+    "documents": []
+  },
+  {
     "demande": "Il va faire quel temps demain ?",
     "issue": "accueil",
     "guichet": null,
