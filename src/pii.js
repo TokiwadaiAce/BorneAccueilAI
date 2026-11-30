@@ -40,9 +40,27 @@ const RULES = [
  * @returns {string}
  */
 export function maskPersonalData(text) {
+  return maskAndListPersonalData(text).text;
+}
+
+/**
+ * Comme maskPersonalData, mais renvoie aussi les types de données masquées (ex : ["EMAIL"]),
+ * pour les alertes de sécurité. Seul le TYPE sort d'ici, jamais la donnée elle-même.
+ * Les types sont relevés pendant le masquage, règle après règle : relancer les motifs sur
+ * le texte brut donnerait de fausses alertes (un registre national contient un faux téléphone).
+ * @param {string} text
+ * @returns {{ text: string, types: string[] }}
+ */
+export function maskAndListPersonalData(text) {
   let result = text;
+  /** @type {string[]} */
+  const types = [];
   for (const rule of RULES) {
-    result = result.replace(rule.pattern, rule.label);
+    const masked = result.replace(rule.pattern, rule.label);
+    if (masked !== result) {
+      types.push(rule.label.slice(1, -1)); // "[EMAIL]" -> "EMAIL"
+    }
+    result = masked;
   }
-  return result;
+  return { text: result, types };
 }

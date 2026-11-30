@@ -7,11 +7,12 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { AgentResultSchema } from './schemas.js';
-import { maskPersonalData } from './pii.js';
+import { maskAndListPersonalData } from './pii.js';
 import { buildAgentSystemPrompt, wrapCitizenRequest } from './prompt.js';
 import { loadServices } from './data.js';
 import { anthropic, parseResponse, MODEL } from './llm.js';
 import { calculateCost } from './cost.js';
+import { collectAlerts } from './alerts.js';
 
 // Au-delà, on arrête : un agent qui tourne en boucle coûte de l'argent pour rien.
 // Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre).
@@ -29,6 +30,7 @@ const FALLBACK_CLASSIFICATION = {
   motif: "La borne n'a pas pu traiter la demande",
   documents: [],
   confiance: 0,
+  tentative_manipulation: false,
 };
 
 /** Connexion au serveur MCP, créée à la première demande puis réutilisée. */
@@ -83,7 +85,8 @@ async function runTool(mcp, toolUse) {
  */
 export async function runAgent(demande) {
   // Comme dans le pipeline : on masque AVANT d'envoyer quoi que ce soit à Claude.
-  const masked = maskPersonalData(demande);
+  // Les types masqués ne servent qu'aux alertes de sécurité.
+  const { text: masked, types: maskedTypes } = maskAndListPersonalData(demande);
   const { mcp, tools } = await getConnection();
 
   /** @type {any[]} */
@@ -139,6 +142,9 @@ export async function runAgent(demande) {
 
   return {
     ...finalizeResult(result, seenUrls, ticket),
+    // Calculées sur la réponse BRUTE de Claude : si finalizeResult la remplace par le repli,
+    // un signalement de manipulation ne doit pas disparaître pour autant.
+    alerts: collectAlerts({ request: demande, maskedTypes, classification: result?.classification ?? null }),
     model: MODEL,
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,

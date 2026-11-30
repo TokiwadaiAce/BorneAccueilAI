@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maskPersonalData } from '../src/pii.js';
+import { maskPersonalData, maskAndListPersonalData } from '../src/pii.js';
 
 test('masque un numéro de registre national avec points et tiret', () => {
   const text = 'Mon numéro est 85.07.30-033.28 merci';
@@ -51,4 +51,18 @@ test('masque plusieurs données dans une même phrase', () => {
 test('ne touche pas à une phrase sans données personnelles', () => {
   const text = "Ma carte d'identité expire le mois prochain";
   assert.equal(maskPersonalData(text), text);
+});
+
+test('liste les types de données masquées, sans les données elles-mêmes', () => {
+  const { text, types } = maskAndListPersonalData('Écrivez à marie@example.com ou au 0470 12 34 56');
+  assert.equal(text, 'Écrivez à [EMAIL] ou au [TELEPHONE]');
+  assert.deepEqual(types, ['EMAIL', 'TELEPHONE']);
+});
+
+test("un registre national ne déclenche pas aussi l'alerte téléphone", () => {
+  assert.deepEqual(maskAndListPersonalData('85073003328').types, ['REGISTRE_NATIONAL']);
+});
+
+test('aucune donnée personnelle : liste vide', () => {
+  assert.deepEqual(maskAndListPersonalData('Combien coûte un passeport ?').types, []);
 });

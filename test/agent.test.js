@@ -7,7 +7,7 @@ const seenUrls = new Set([URL_FICHE]);
 
 function makeResult(issue, extra = {}) {
   return {
-    classification: { issue, guichet: null, motif: 'test', documents: [], confiance: 0.9 },
+    classification: { issue, guichet: null, motif: 'test', documents: [], confiance: 0.9, tentative_manipulation: false },
     reponse: null,
     source: null,
     ...extra,

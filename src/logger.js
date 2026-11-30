@@ -18,6 +18,7 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * @property {number} [claudeCalls] - nombre d'appels à Claude pour cette demande
  * @property {string | null} [source] - URL de la fiche utilisée, le cas échéant
  * @property {string | null} [ticket] - numéro de ticket délivré par assign_counter, le cas échéant
+ * @property {string[]} [alerts] - codes d'alerte de sécurité (alerts.js), jamais le texte de la demande
  * @property {string} [issue] - absent si la demande a échoué
  * @property {string | null} [guichet]
  * @property {string} [error] - message d'erreur si la demande a échoué

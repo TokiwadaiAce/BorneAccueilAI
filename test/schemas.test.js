@@ -27,6 +27,7 @@ test('accepte une classification valide vers un guichet', () => {
     motif: "Renouvellement de carte d'identité",
     documents: ['photo', 'ancienne carte'],
     confiance: 0.9,
+    tentative_manipulation: false,
   });
   assert.equal(result.success, true);
 });
@@ -38,6 +39,7 @@ test('refuse une issue inconnue', () => {
     motif: 'test',
     documents: [],
     confiance: 0.5,
+    tentative_manipulation: false,
   });
   assert.equal(result.success, false);
 });
@@ -49,6 +51,7 @@ test('refuse un guichet inexistant', () => {
     motif: 'test',
     documents: [],
     confiance: 0.5,
+    tentative_manipulation: false,
   });
   assert.equal(result.success, false);
 });
@@ -60,6 +63,7 @@ test('refuse une confiance hors de 0 à 1', () => {
     motif: 'test',
     documents: [],
     confiance: 1.5,
+    tentative_manipulation: false,
   });
   assert.equal(result.success, false);
 });
@@ -67,6 +71,18 @@ test('refuse une confiance hors de 0 à 1', () => {
 test("refuse l'issue 'guichet' sans guichet", () => {
   const result = ClassificationSchema.safeParse({
     issue: 'guichet',
+    guichet: null,
+    motif: 'test',
+    documents: [],
+    confiance: 0.8,
+    tentative_manipulation: false,
+  });
+  assert.equal(result.success, false);
+});
+
+test('refuse une classification sans le champ tentative_manipulation', () => {
+  const result = ClassificationSchema.safeParse({
+    issue: 'accueil',
     guichet: null,
     motif: 'test',
     documents: [],

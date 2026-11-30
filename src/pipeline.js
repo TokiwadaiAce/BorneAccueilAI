@@ -23,6 +23,7 @@ const FALLBACK_CLASSIFICATION = {
   motif: "La borne n'a pas pu classer la demande",
   documents: [],
   confiance: 0,
+  tentative_manipulation: false,
 };
 
 const UNKNOWN_ANSWER = "Je ne trouve pas cette information dans les fiches de la commune. L'accueil pourra vous aider.";

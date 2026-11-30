@@ -48,6 +48,7 @@ app.post('/demande', async (req, res) => {
       guichet: result.classification.guichet,
       source: result.source,
       ticket: result.ticket,
+      alerts: result.alerts,
       ...(result.failed ? { error: 'Réponse de Claude invalide' } : {}),
     });
 
