@@ -1,10 +1,11 @@
 // @ts-check
 // API de la borne. Lancement : npm start
-// Ce fichier ne gère que le HTTP (validation, réponse, logs) ; le traitement est dans pipeline.js.
+// Ce fichier ne gère que le HTTP (validation, réponse, logs) ; le traitement est fait par l'agent (agent.js).
+// pipeline.js (workflow fixe) n'est plus appelé ici : il ne sert que de point de comparaison pour l'évaluation.
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { DemandeSchema } from './schemas.js';
-import { processRequest } from './pipeline.js';
+import { runAgent } from './agent.js';
 import { MODEL } from './llm.js';
 import { logRequest } from './logger.js';
 
@@ -32,7 +33,7 @@ app.post('/demande', async (req, res) => {
 
   const start = Date.now();
   try {
-    const result = await processRequest(parsed.data.demande);
+    const result = await runAgent(parsed.data.demande);
     const latencyMs = Date.now() - start;
 
     await logRequest({
@@ -46,6 +47,7 @@ app.post('/demande', async (req, res) => {
       issue: result.classification.issue,
       guichet: result.classification.guichet,
       source: result.source,
+      ticket: result.ticket,
       ...(result.failed ? { error: 'Réponse de Claude invalide' } : {}),
     });
 
@@ -53,11 +55,12 @@ app.post('/demande', async (req, res) => {
       classification: result.classification,
       reponse: result.reponse,
       source: result.source,
+      ticket: result.ticket,
       cost: result.cost,
       latencyMs,
     });
   } catch (error) {
-    // Claude ou Chroma n'a pas répondu (panne, clé invalide…), même après les relances du SDK.
+    // Claude, Chroma ou le serveur MCP n'a pas répondu (panne, clé invalide…), même après les relances du SDK.
     await logRequest({
       model: MODEL,
       latencyMs: Date.now() - start,

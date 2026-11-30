@@ -59,13 +59,18 @@ test('enlève accents et espaces des noms de section', () => {
   assert.equal(toSlug('Délai'), 'delai');
 });
 
-test('les 20 vraies fiches donnent chacune 4 passages valides', () => {
+// Une fiche peut avoir des sections en plus (ex : "Horaires des guichets"),
+// mais jamais en moins : le ticket et les réponses s'appuient sur ces 4 sections.
+test('les 20 vraies fiches contiennent les 4 sections standard', () => {
   const dir = new URL('../data/faq/', import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
   assert.equal(files.length, 20);
   for (const file of files) {
     const chunks = buildChunks(file.replace('.md', ''), readFileSync(new URL(file, dir), 'utf8'));
-    assert.equal(chunks.length, 4, `${file} : ${chunks.length} passages`);
+    const sections = chunks.map((c) => toSlug(c.metadata.section));
+    for (const expected of ['description', 'documents-requis', 'tarif', 'delai']) {
+      assert.ok(sections.includes(expected), `${file} : section "${expected}" absente`);
+    }
   }
 });
 

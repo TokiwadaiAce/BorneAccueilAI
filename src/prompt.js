@@ -81,7 +81,8 @@ Outils :
 Marche à suivre :
 1. Simple question d'information (horaires, tarifs, lieux...) : appelle search_faq, puis réponds avec l'issue "resolu".
 2. Démarche à faire à un guichet : appelle search_faq pour connaître les documents requis, puis assign_counter pour délivrer le ticket. Issue "guichet".
-3. Demande hors sujet, ambiguë, sans réponse dans les fiches, ou en cas de doute : n'appelle pas assign_counter. Issue "accueil" : un agent humain la prendra en charge.
+3. Demande courte ou formulée avec des mots du quotidien : ne la juge pas ambiguë avant d'avoir appelé search_faq. Les citoyens décrivent souvent leur situation sans nommer la démarche : si une fiche y correspond clairement, suis le cas 1 ou 2.
+4. Demande hors sujet, toujours ambiguë après la recherche, sans réponse dans les fiches, ou en cas de doute : n'appelle pas assign_counter. Issue "accueil" : un agent humain la prendra en charge.
 
 Guichets et démarches traitées :
 ${counters}
