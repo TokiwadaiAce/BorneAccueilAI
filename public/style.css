@@ -1,0 +1,113 @@
+/* Écran de la borne : grands caractères et fort contraste, lisibles debout à un mètre de l'écran. */
+
+:root {
+  --blue: #0b4f8a;
+  --blue-dark: #083a66;
+  --ink: #1a1a1a;
+  --muted: #555;
+  --paper: #ffffff;
+  --background: #eef2f6;
+  --ticket: #fff7e0;
+  --ticket-border: #e0b84c;
+  --error: #b00020;
+  --radius: 1rem;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.375rem;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--background);
+}
+
+/* En-tête : nom de la ville et mention IA, toujours visibles. */
+.top { background: var(--blue); color: #fff; padding: 1rem 1.5rem; }
+.brand { margin: 0; font-weight: 700; font-size: 1.1rem; letter-spacing: 0.02em; }
+.ai-notice { margin: 0.5rem 0 0; font-size: 1rem; opacity: 0.95; }
+
+main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+
+h1 { font-size: 2rem; text-align: center; margin: 1rem 0 1.5rem; }
+
+/* Gros bouton micro : la façon principale de faire sa demande. */
+.mic {
+  display: flex; align-items: center; justify-content: center; gap: 1rem;
+  width: 100%; padding: 1.5rem; margin-bottom: 1.5rem;
+  font-size: 1.75rem; font-weight: 700;
+  color: #fff; background: var(--blue);
+  border: none; border-radius: var(--radius); cursor: pointer;
+}
+.mic[hidden] { display: none; }
+.mic:hover:not(:disabled) { background: var(--blue-dark); }
+.mic-icon { font-size: 2.5rem; }
+/* Pendant l'écoute : le bouton pulse, pour montrer que la borne écoute. */
+.mic.listening { background: var(--error); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.7; } }
+
+form { display: grid; gap: 0.5rem; }
+label { color: var(--muted); }
+textarea {
+  width: 100%; padding: 0.75rem; font: inherit;
+  border: 2px solid #b8c4d0; border-radius: 0.5rem; resize: vertical;
+}
+textarea:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+
+button { font: inherit; }
+#send, .restart {
+  justify-self: end; padding: 0.6rem 2rem;
+  color: #fff; background: var(--blue); border: none; border-radius: 0.5rem; cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: wait; }
+
+.privacy { font-size: 1rem; color: var(--muted); margin-top: 1rem; }
+
+#status { min-height: 1.5em; text-align: center; font-weight: 600; }
+
+/* Avertissement quand la demande contenait des données personnelles (masquées par l'API). */
+.privacy-alert {
+  margin: 0 0 1rem; padding: 1rem 1.25rem;
+  background: #fff4e5; border-left: 6px solid #e07b00; border-radius: 0.5rem;
+  font-size: 1.1rem;
+}
+.privacy-alert[hidden] { display: none; }
+#status.error { color: var(--error); }
+
+/* Les cartes de résultat */
+.card { background: var(--paper); border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); }
+.answer { font-size: 1.6rem; margin: 0 0 1rem; }
+.source { font-size: 0.95rem; color: var(--muted); margin: 1rem 0 0; overflow-wrap: anywhere; }
+
+.counter { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 600; }
+
+/* Démarche, étape 1 : la liste des documents et les deux choix. */
+.intro { margin: 0 0 0.75rem; }
+.documents { margin: 0 0 0.5rem; }
+.documents li { margin-bottom: 0.4rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; }
+.choices button { flex: 1 1 16rem; padding: 1rem; border-radius: 0.75rem; cursor: pointer; font-weight: 700; }
+.take-ticket { color: #fff; background: var(--blue); border: none; }
+.back-home { color: var(--blue); background: var(--paper); border: 2px solid var(--blue); }
+
+/* Démarche, étape 2 : le ticket. */
+.card-ticket { background: var(--ticket); border: 3px dashed var(--ticket-border); text-align: center; }
+.ticket-label { margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 1rem; }
+.ticket-number { margin: 0; font-size: 4.5rem; font-weight: 800; line-height: 1.1; }
+.card-ticket .counter { margin: 0.25rem 0 0.5rem; }
+.wait { margin: 0; color: var(--muted); }
+
+.card-desk { text-align: center; }
+.desk-title { font-size: 1.8rem; font-weight: 700; margin: 0 0 0.5rem; }
+.desk-place { margin: 0; }
+
+.restart { display: block; margin: 1.5rem auto 0; }
+.restart[hidden] { display: none; }
+
+@media (max-width: 40rem) {
+  body { font-size: 1.125rem; }
+  h1 { font-size: 1.5rem; }
+  .ticket-number { font-size: 3.5rem; }
+}

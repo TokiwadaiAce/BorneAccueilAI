@@ -15,42 +15,48 @@ function makeResult(issue, extra = {}) {
 }
 
 test("une réponse sans résultat valide renvoie vers l'accueil", () => {
-  assert.equal(finalizeResult(null, seenUrls, null).classification.issue, 'accueil');
+  assert.equal(finalizeResult(null, seenUrls).classification.issue, 'accueil');
 });
 
 test('une question simple avec une source connue est gardée', () => {
   const result = makeResult('resolu', { reponse: 'Le passeport coûte 65 euros.', source: URL_FICHE });
-  const final = finalizeResult(result, seenUrls, null);
+  const final = finalizeResult(result, seenUrls);
   assert.equal(final.classification.issue, 'resolu');
   assert.equal(final.source, URL_FICHE);
 });
 
 test("une question simple avec une source inventée renvoie vers l'accueil", () => {
   const result = makeResult('resolu', { reponse: 'Ça coûte 10 euros.', source: 'https://inventé.example' });
-  assert.equal(finalizeResult(result, seenUrls, null).classification.issue, 'accueil');
+  assert.equal(finalizeResult(result, seenUrls).classification.issue, 'accueil');
 });
 
 test("une question simple sans texte de réponse renvoie vers l'accueil", () => {
   const result = makeResult('resolu', { source: URL_FICHE });
-  assert.equal(finalizeResult(result, seenUrls, null).classification.issue, 'accueil');
+  assert.equal(finalizeResult(result, seenUrls).classification.issue, 'accueil');
 });
 
-test('une démarche avec ticket est gardée et renvoie le ticket', () => {
-  const result = makeResult('guichet');
+test('une démarche qui cite une fiche trouvée est gardée, sans ticket', () => {
+  const result = makeResult('guichet', { source: URL_FICHE });
   result.classification.guichet = 'population';
-  const final = finalizeResult(result, seenUrls, 'P013');
+  const final = finalizeResult(result, seenUrls);
   assert.equal(final.classification.issue, 'guichet');
-  assert.equal(final.ticket, 'P013');
+  assert.equal(final.source, URL_FICHE);
+  assert.equal('ticket' in final, false);
 });
 
-test("une démarche sans ticket (outil jamais appelé) renvoie vers l'accueil", () => {
+test("une démarche sans source (search_faq jamais appelé) renvoie vers l'accueil", () => {
   const result = makeResult('guichet');
   result.classification.guichet = 'population';
-  assert.equal(finalizeResult(result, seenUrls, null).classification.issue, 'accueil');
+  assert.equal(finalizeResult(result, seenUrls).classification.issue, 'accueil');
 });
 
-test("l'issue accueil ne garde ni ticket ni source", () => {
-  const final = finalizeResult(makeResult('accueil', { source: URL_FICHE }), seenUrls, 'P013');
-  assert.equal(final.ticket, null);
+test("une démarche avec une source inventée renvoie vers l'accueil", () => {
+  const result = makeResult('guichet', { source: 'https://inventé.example' });
+  result.classification.guichet = 'population';
+  assert.equal(finalizeResult(result, seenUrls).classification.issue, 'accueil');
+});
+
+test("l'issue accueil ne garde pas de source", () => {
+  const final = finalizeResult(makeResult('accueil', { source: URL_FICHE }), seenUrls);
   assert.equal(final.source, null);
 });

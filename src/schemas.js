@@ -92,6 +92,23 @@ export const DemandeSchema = z.object({
 });
 
 /**
+ * Corps de la requête POST /ticket, envoyée quand le citoyen confirme avoir ses documents.
+ * Mêmes limites que les paramètres de l'outil assign_counter (src/mcp/server.js).
+ */
+export const TicketRequestSchema = z.object({
+  guichet: z.enum(COUNTERS),
+  motif: z.string().trim().min(1).max(200),
+});
+
+/** Ce que renvoie l'outil assign_counter : validé avant d'être renvoyé à l'écran. */
+export const AssignedTicketSchema = z.object({
+  guichet: z.enum(COUNTERS),
+  motif: z.string(),
+  ticket: z.string().regex(/^[A-Z]\d{3,}$/), // ex : "P013"
+  attenteEstimeeMinutes: z.number().min(0),
+});
+
+/**
  * Contenu de data/services.json : l'accueil humain et les guichets de Blancherive.
  * Validé au chargement : un fichier mal édité doit planter au démarrage, pas pendant une demande.
  */

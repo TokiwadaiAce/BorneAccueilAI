@@ -1,44 +1,332 @@
 // @ts-check
-// Page de test : envoie la demande à l'API et affiche le JSON reçu tel quel.
+// Écran de la borne : envoie la demande à l'API, puis affiche (et lit) la réponse, le ticket
+// ou le renvoi vers l'accueil. Le texte vient de l'API : il est toujours inséré avec textContent,
+// jamais innerHTML, pour ne jamais être interprété comme du HTML.
+import { canListen, listen, speak, stopSpeaking } from './voice.js';
+
+// Retour à l'écran d'accueil après une minute : le citoyen suivant ne voit pas la demande du précédent.
+const RESET_DELAY_MS = 60_000;
+
+// Nom lisible des étiquettes de masquage de pii.js, pour l'avertissement au citoyen.
+/** @type {Record<string, string>} */
+const PERSONAL_DATA_NAMES = {
+  REGISTRE_NATIONAL: 'votre numéro national',
+  IBAN: 'un numéro de compte bancaire',
+  EMAIL: 'une adresse email',
+  TELEPHONE: 'un numéro de téléphone',
+};
 
 const form = /** @type {HTMLFormElement} */ (document.getElementById('form'));
 const input = /** @type {HTMLTextAreaElement} */ (document.getElementById('demande'));
-const button = /** @type {HTMLButtonElement} */ (form.querySelector('button'));
+const sendButton = /** @type {HTMLButtonElement} */ (document.getElementById('send'));
+const micButton = /** @type {HTMLButtonElement} */ (document.getElementById('mic'));
+const micLabel = /** @type {HTMLElement} */ (document.getElementById('mic-label'));
 const status = /** @type {HTMLParagraphElement} */ (document.getElementById('status'));
-const result = /** @type {HTMLPreElement} */ (document.getElementById('result'));
+const resultBox = /** @type {HTMLElement} */ (document.getElementById('result'));
+const restartButton = /** @type {HTMLButtonElement} */ (document.getElementById('restart'));
+const privacyAlert = /** @type {HTMLParagraphElement} */ (document.getElementById('privacy-alert'));
 
-form.addEventListener('submit', async (event) => {
+/** Contenu de services.json (nom et lieu des guichets), null tant qu'il n'est pas chargé. */
+let services = null;
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let resetTimer;
+/** Arrête l'écoute en cours ; null quand le micro n'écoute pas. @type {(() => void) | null} */
+let stopListening = null;
+
+loadServices();
+micButton.hidden = !canListen();
+
+form.addEventListener('submit', (event) => {
   // Empêche le navigateur de recharger la page (comportement par défaut d'un formulaire).
   event.preventDefault();
-  showStatus('Analyse de la demande…', false);
-  result.hidden = true;
+  submitRequest(input.value);
+});
+// Le micro est un interrupteur : 1er appui = écouter, 2e appui = terminer.
+micButton.addEventListener('click', () => (stopListening ? stopListening() : startListening()));
+restartButton.addEventListener('click', resetScreen);
+
+/** Charge les guichets une fois. En cas d'échec, l'écran affichera l'identifiant ("population"). */
+async function loadServices() {
+  try {
+    services = await (await fetch('/services')).json();
+  } catch {
+    services = null;
+  }
+}
+
+/**
+ * Écoute le citoyen et écrit ses mots dans la zone de texte pendant qu'il parle.
+ * La demande n'est PAS envoyée : la personne relit (et corrige si besoin), puis appuie sur "Envoyer".
+ */
+function startListening() {
+  // Pas de remise à zéro de l'écran pendant que la personne parle.
+  clearTimeout(resetTimer);
+  stopSpeaking();
+  // Seul "Envoyer" est bloqué : le micro doit rester cliquable pour terminer l'écoute.
+  sendButton.disabled = true;
+  micButton.classList.add('listening');
+  micLabel.textContent = 'Je vous écoute… Appuyez pour terminer';
+  showStatus('', false);
+
+  stopListening = listen({
+    onText: (text) => {
+      // Après une annulation, le navigateur peut encore livrer les derniers mots captés : on les ignore.
+      if (stopListening) input.value = text;
+    },
+    onError: (code) => {
+      const message =
+        code === 'not-allowed'
+          ? "Le micro n'est pas autorisé. Vous pouvez écrire votre demande."
+          : "Je n'ai pas bien entendu. Réessayez ou écrivez votre demande.";
+      showStatus(message, true);
+    },
+    onEnd: (text) => {
+      // null ici = écoute annulée par resetScreen : l'écran est déjà remis à zéro, on n'y touche plus.
+      const cancelled = stopListening === null;
+      stopListening = null;
+      micButton.classList.remove('listening');
+      micLabel.textContent = 'Appuyez et parlez';
+      sendButton.disabled = false;
+      if (cancelled) return;
+      if (text) {
+        input.value = text;
+        showStatus('Vérifiez votre demande, puis appuyez sur « Envoyer ».', false);
+      }
+      // Si personne n'envoie, le texte dicté ne doit pas rester affiché pour le citoyen suivant.
+      resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+    },
+  });
+}
+
+/**
+ * Envoie la demande à l'API et affiche le résultat.
+ * @param {string} demande
+ */
+async function submitRequest(demande) {
+  clearTimeout(resetTimer);
+  stopSpeaking();
   // Bouton désactivé pendant l'appel : évite d'envoyer (et de payer) deux fois la même demande.
-  button.disabled = true;
+  setBusy(true);
+  resultBox.hidden = true;
+  restartButton.hidden = true;
+  privacyAlert.hidden = true;
+  showStatus('Je cherche la réponse…', false);
 
   try {
     const response = await fetch('/demande', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ demande: input.value }),
+      body: JSON.stringify({ demande }),
     });
     const body = await response.json();
-
     if (!response.ok) {
       showStatus(body.error, true);
+      speak(body.error);
       return;
     }
-    showStatus(`Coût : ${body.cost.toFixed(6)} $ · Temps de réponse : ${body.latencyMs} ms`, false);
-    // textContent et non innerHTML : le texte est affiché tel quel, jamais interprété comme du HTML.
-    // Page de test : on montre tout ce que renvoie l'API, sauf les mesures déjà affichées au-dessus.
-    const { cost, latencyMs, ...shown } = body;
-    result.textContent = JSON.stringify(shown, null, 2);
-    result.hidden = false;
+    showStatus('', false);
+    // L'avertissement est lu en premier : il concerne la sécurité du citoyen.
+    const warning = showPrivacyAlert(body.donneesMasquees ?? []);
+    const answer = showResult(body);
+    speak(warning ? `${warning} ${answer}` : answer);
+    resultBox.hidden = false;
   } catch {
-    showStatus('Impossible de joindre le serveur.', true);
+    showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
   } finally {
-    button.disabled = false;
+    setBusy(false);
+    restartButton.hidden = false;
+    resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
   }
-});
+}
+
+/**
+ * Prévient le citoyen quand sa demande contenait des données personnelles.
+ * Formulation exacte : masquées AVANT l'envoi à l'assistant (pii.js) et jamais enregistrées (logs
+ * sans texte). On ne dit pas "jamais transmises" : une demande dictée passe d'abord par le service
+ * de reconnaissance vocale du navigateur.
+ * @param {string[]} types - types masqués renvoyés par l'API, ex : ["REGISTRE_NATIONAL", "EMAIL"]
+ * @returns {string} le message (aussi lu à voix haute), vide s'il n'y a rien à signaler
+ */
+function showPrivacyAlert(types) {
+  const names = types.map((type) => PERSONAL_DATA_NAMES[type] ?? 'une donnée personnelle');
+  if (names.length === 0) {
+    privacyAlert.hidden = true;
+    return '';
+  }
+  // "votre numéro national et votre adresse email"
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} et ${names.at(-1)}`;
+  const message =
+    `Attention : votre demande contenait ${list}. Ces informations ont été masquées : ` +
+    "elles n'ont pas été envoyées à l'assistant et ne sont pas enregistrées. " +
+    'Inutile de communiquer des données personnelles à la borne.';
+  privacyAlert.textContent = message;
+  privacyAlert.hidden = false;
+  // La zone de texte contient encore les données en clair : on la vide, pour qu'elles ne restent
+  // pas lisibles à l'écran par les personnes qui attendent derrière.
+  input.value = '';
+  return message;
+}
+
+/**
+ * Affiche la carte qui correspond à l'issue, et renvoie la phrase à lire à voix haute.
+ * @param {any} body - réponse de POST /demande
+ * @returns {string}
+ */
+function showResult(body) {
+  if (body.classification.issue === 'resolu') return showAnswer(body.reponse, body.source);
+  if (body.classification.issue === 'guichet') return showDocuments(body);
+  return showDesk();
+}
+
+/**
+ * @param {string} answer
+ * @param {string} source - URL de la fiche (affichée en texte : sur une borne, un lien ferait quitter l'écran)
+ */
+function showAnswer(answer, source) {
+  const card = useTemplate('tpl-resolu');
+  fill(card, '.answer', answer);
+  fill(card, '.source span', withoutProtocol(source));
+  resultBox.replaceChildren(card);
+  return answer;
+}
+
+/**
+ * Démarche, étape 1 : montre les documents à apporter. Le ticket n'est demandé que si le citoyen
+ * confirme les avoir : sinon il prendrait une place dans la file pour rien.
+ * @param {any} body
+ */
+function showDocuments(body) {
+  const { guichet, motif, documents } = body.classification;
+  const card = useTemplate('tpl-documents');
+  const counter = findCounter(guichet);
+  fill(card, '.counter', `Guichet ${counter.nom}`);
+
+  const list = /** @type {HTMLUListElement} */ (card.querySelector('.documents'));
+  for (const name of documents.length > 0 ? documents : ['Aucun document particulier']) {
+    const item = document.createElement('li');
+    item.textContent = name;
+    list.append(item);
+  }
+  fill(card, '.source span', withoutProtocol(body.source));
+
+  // Le motif est limité à 200 caractères par l'API (comme l'outil assign_counter).
+  card.querySelector('.take-ticket')?.addEventListener('click', () => takeTicket(guichet, motif.slice(0, 200)));
+  card.querySelector('.back-home')?.addEventListener('click', resetScreen);
+
+  resultBox.replaceChildren(card);
+  return `Pour cette démarche au guichet ${counter.nom}, vous aurez besoin des documents affichés à l'écran. Si vous les avez, vous pouvez prendre votre ticket.`;
+}
+
+/**
+ * Démarche, étape 2 : demande le ticket à l'API, puis l'affiche.
+ * @param {string} guichet
+ * @param {string} motif
+ */
+async function takeTicket(guichet, motif) {
+  clearTimeout(resetTimer);
+  stopSpeaking();
+  // Boutons désactivés pendant l'appel : un double clic ne doit pas délivrer deux tickets.
+  for (const button of resultBox.querySelectorAll('button')) button.disabled = true;
+  showStatus('Impression de votre ticket…', false);
+
+  try {
+    const response = await fetch('/ticket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guichet, motif }),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      showStatus(body.error, true);
+      speak(body.error);
+      return;
+    }
+    showStatus('', false);
+    speak(showTicket(body));
+  } catch {
+    showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
+  } finally {
+    resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+  }
+}
+
+/**
+ * @param {{ ticket: string, guichet: string, attenteEstimeeMinutes: number }} ticket - réponse de POST /ticket
+ */
+function showTicket(ticket) {
+  const card = useTemplate('tpl-ticket');
+  const counter = findCounter(ticket.guichet);
+  fill(card, '.ticket-number', ticket.ticket);
+  fill(card, '.counter', counter.lieu ? `${counter.nom} – ${counter.lieu}` : counter.nom);
+  fill(card, '.wait', `Attente estimée : environ ${ticket.attenteEstimeeMinutes} minutes`);
+  resultBox.replaceChildren(card);
+  return `Votre ticket est le ${ticket.ticket}, pour le guichet ${counter.nom}. L'attente est d'environ ${ticket.attenteEstimeeMinutes} minutes.`;
+}
+
+function showDesk() {
+  const card = useTemplate('tpl-accueil');
+  const place = services?.accueil.lieu ?? "Hall d'entrée de l'Hôtel de Ville";
+  fill(card, '.desk-place', `Merci de vous adresser à l'accueil : ${place}.`);
+  resultBox.replaceChildren(card);
+  return `Un agent va vous aider. Merci de vous adresser à l'accueil, ${place}.`;
+}
+
+/** Remet l'écran à zéro : plus aucune trace de la demande précédente. */
+function resetScreen() {
+  clearTimeout(resetTimer);
+  // Annule une écoute en cours : stopListening passe à null AVANT l'arrêt, ce qui indique
+  // à onEnd (appelé un peu plus tard par le navigateur) d'ignorer le texte dicté.
+  const stop = stopListening;
+  stopListening = null;
+  stop?.();
+  stopSpeaking();
+  input.value = '';
+  privacyAlert.textContent = '';
+  privacyAlert.hidden = true;
+  resultBox.replaceChildren();
+  resultBox.hidden = true;
+  restartButton.hidden = true;
+  showStatus('', false);
+}
+
+/**
+ * Nom et lieu d'un guichet, d'après services.json.
+ * @param {string} id - ex : "population"
+ * @returns {{ nom: string, lieu: string }}
+ */
+function findCounter(id) {
+  return services?.guichets.find((/** @type {any} */ g) => g.id === id) ?? { nom: id, lieu: '' };
+}
+
+/**
+ * Copie un modèle <template> de la page.
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+function useTemplate(id) {
+  const template = /** @type {HTMLTemplateElement} */ (document.getElementById(id));
+  return /** @type {HTMLElement} */ (template.content.firstElementChild?.cloneNode(true));
+}
+
+/**
+ * @param {HTMLElement} card
+ * @param {string} selector
+ * @param {string} text
+ */
+function fill(card, selector, text) {
+  /** @type {HTMLElement} */ (card.querySelector(selector)).textContent = text;
+}
+
+/** "https://www.blancherive.example/demarches/x" -> "www.blancherive.example/demarches/x" @param {string} url */
+function withoutProtocol(url) {
+  return url.replace(/^https?:\/\//, '');
+}
+
+/** @param {boolean} busy */
+function setBusy(busy) {
+  sendButton.disabled = busy;
+  micButton.disabled = busy;
+}
 
 /**
  * @param {string} message

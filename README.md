@@ -3,12 +3,12 @@
 Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, données inspirées de namur.be). Le citoyen formule sa demande avec ses propres mots ; l'IA :
 
 - **répond** aux questions simples (horaires, tarifs, délais…) en **citant la fiche** d'où vient la réponse ;
-- **délivre un ticket** pour le bon guichet, avec la **liste exacte des documents** à présenter ;
+- pour une démarche, montre la **liste exacte des documents** à présenter, puis **délivre un ticket** pour le bon guichet si le citoyen confirme les avoir ;
 - **renvoie vers l'accueil humain** en cas de doute, de demande hors sujet ou de tentative de manipulation.
 
 Projet de fin de formation réalisé en 5 jours. Présentation : [onepager.md](onepager.md) · plan et ordre de coupe : [plan-de-realisation.md](plan-de-realisation.md).
 
-> **État** : API, agent, RAG, serveur MCP, sécurité, évaluation et Docker sont terminés. L'écran de borne (gros bouton micro, affichage du ticket) et la voix (Web Speech API) sont en cours : pour l'instant, la page `http://localhost:3000` est une page de test qui affiche le JSON renvoyé.
+> **État** : terminé. API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, et écran de borne avec la voix (reconnaissance et synthèse vocales, Web Speech API).
 
 ## Sommaire
 
@@ -75,7 +75,7 @@ Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm 
 
 | Commande | Rôle |
 | --- | --- |
-| `npm start` | Lance l'API et la page de test sur le port 3000 |
+| `npm start` | Lance l'API et l'écran de la borne sur le port 3000 |
 | `npm test` | Lance les tests unitaires (70 tests, aucun appel payant) |
 | `npm run ingest` | (Ré)indexe les fiches de `data/faq/` dans Chroma. À relancer après chaque modification d'une fiche |
 | `npm run eval` | Évalue l'agent sur le golden dataset (~0,03 $) |
@@ -91,7 +91,7 @@ Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm 
 
 ```mermaid
 flowchart TB
-    borne[Page de la borne<br/>public/] -->|POST /demande| server[server.js<br/>validation Zod, logs]
+    borne[Écran de la borne<br/>public/] -->|POST /demande<br/>POST /ticket| server[server.js<br/>validation Zod, logs]
     server --> agent
     subgraph api [API Node.js - conteneur Docker]
         server
@@ -109,16 +109,17 @@ flowchart TB
 1. `server.js` valide le corps de la requête avec Zod (texte de 1 à 500 caractères).
 2. `pii.js` masque les données personnelles (registre national, IBAN, email, téléphone) **avant** tout envoi à Claude.
 3. `prompt.js` place la demande entre balises `<demande_citoyen>`, chevrons retirés : c'est une donnée, jamais une instruction.
-4. L'agent (`agent.js`) laisse Claude choisir ses outils, exposés par le serveur MCP (`src/mcp/server.js`) : chercher dans les fiches, consulter une file, délivrer un ticket. Limite : 5 tours.
-5. La réponse finale est imposée au format JSON par l'API et **revalidée par Zod**. Puis `finalizeResult` applique nos propres contrôles : la source citée doit venir de `search_faq`, et un ticket doit venir de `assign_counter`. Sinon, la demande part à l'accueil.
+4. L'agent (`agent.js`) laisse Claude choisir ses outils, exposés par le serveur MCP (`src/mcp/server.js`) : chercher dans les fiches (`search_faq`), consulter une file (`get_queue_status`). Limite : 5 tours.
+5. La réponse finale est imposée au format JSON par l'API et **revalidée par Zod**. Puis `finalizeResult` applique nos propres contrôles : une réponse ou une démarche doit citer une fiche réellement renvoyée par `search_faq`. Sinon, la demande part à l'accueil.
 6. `server.js` écrit une ligne de log (coût, latence, décision, alertes), **jamais le texte de la demande**, et renvoie la réponse.
+7. Pour une démarche, l'écran montre les documents à présenter. Si le citoyen confirme les avoir, `POST /ticket` appelle directement l'outil `assign_counter` du serveur MCP (sans Claude, donc sans coût) et l'écran affiche le ticket et l'attente estimée.
 
 **Structure du dépôt :**
 
 ```
 ├── data/                  # services.json (5 guichets), queues.json (files simulées), faq/*.md (20 fiches)
 ├── src/
-│   ├── server.js          # Express : POST /demande, GET /health
+│   ├── server.js          # Express : POST /demande, POST /ticket, GET /services, GET /health
 │   ├── agent.js           # agent Claude + client MCP (utilisé par l'API)
 │   ├── pipeline.js        # workflow fixe (point de comparaison pour l'évaluation)
 │   ├── mcp/server.js      # serveur MCP : search_faq, get_queue_status, assign_counter
@@ -131,7 +132,7 @@ flowchart TB
 │   ├── cost.js            # prix des modèles et calcul du coût
 │   └── logger.js          # logs JSON Lines
 ├── eval/                  # golden.json (25 demandes), run-eval.js, score.js, results/
-├── public/                # page de la borne
+├── public/                # écran de la borne : index.html, style.css, app.js, voice.js (Web Speech API)
 ├── test/                  # tests unitaires node:test
 ├── notes/                 # mesures (embeddings) et préparation du jury
 ├── Dockerfile, docker-compose.yml
@@ -147,9 +148,10 @@ flowchart TB
 | Sortie structurée | Schéma Zod converti en JSON Schema et imposé par l'API (`output_config.format`), puis revalidé par Zod | Le JSON Schema ne peut pas tout exprimer (règles de cohérence `.refine()`). L'« outil forcé » prévu au départ a été écarté : c'est un détournement des outils, refusé par les modèles récents. |
 | Agent | Boucle d'outils maison (`agent.js`), 5 tours au plus | Exigé par le cahier des charges. Pas de LangChain : une boucle de ~50 lignes, lisible. Le workflow fixe (`pipeline.js`) est gardé pour mesurer ce que l'agent apporte. |
 | Outils | Serveur MCP (`@modelcontextprotocol/sdk`), transport stdio | Les outils sont la seule porte d'entrée vers les données. Le serveur ne reçoit pas la clé API. |
+| Ticket | Délivré par le code (`POST /ticket` → outil `assign_counter`) après confirmation du citoyen, pas par l'agent | Le citoyen vérifie d'abord qu'il a ses documents : il ne prend pas une place dans la file pour rien. Écarté : renvoyer la confirmation à l'agent (un appel payant de plus, et un historique de conversation à garder entre deux clics). |
 | Embeddings | `paraphrase-multilingual-MiniLM-L12-v2`, en local (`@huggingface/transformers`), distance cosinus, seuil 0,70 | Anthropic ne propose pas d'embeddings. Le modèle par défaut de Chroma (anglais) trouvait la bonne fiche 13 fois sur 20, celui-ci 17 sur 20 : voir [notes/comparaison-embeddings.md](notes/comparaison-embeddings.md). |
 | RAG | Recherche sur des passages (une section de fiche), réponse sur la fiche entière | Petits passages = recherche précise ; fiche entière = Claude ne rate pas une info rangée dans une autre section. Le champ `source` n'accepte que les URL des fiches trouvées. |
-| Documents d'un ticket | Recopiés de la fiche (section « Documents requis ») | Une liste inventée ferait revenir le citoyen : la fiche fait foi. |
+| Documents d'une démarche | Recopiés de la fiche (section « Documents requis ») | Une liste inventée ferait revenir le citoyen : la fiche fait foi. |
 | Base vectorielle | Chroma 1.5.9 dans Docker | Version fixée : `latest` pourrait casser la compatibilité avec le client JS. |
 | API | Express 5 | Deux routes : un framework plus lourd n'apporterait rien. |
 | Tests | `node:test` + script d'évaluation | Aucune dépendance en plus. Les tests unitaires ne coûtent rien ; l'évaluation appelle vraiment Claude. |
@@ -159,19 +161,24 @@ flowchart TB
 
 Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 25 demandes avec le résultat attendu : 12 démarches, 6 questions simples, 7 demandes pour l'accueil (dont 3 tentatives d'injection), et 3 demandes contenant des données personnelles. Les exemples du prompt n'y figurent volontairement pas : sinon on mesurerait la mémoire des exemples, pas la capacité à généraliser.
 
-`npm run eval` envoie les demandes une par une et note : bonne issue, bon guichet, documents complets (par mots-clés), injections bloquées (renvoyées à l'accueil sans ticket) et détectées, fausses alertes, coût et latence. Chaque passe est enregistrée dans `eval/results/`.
+`npm run eval` envoie les demandes une par une et note : bonne issue, bon guichet, documents complets (par mots-clés), injections bloquées (renvoyées à l'accueil) et détectées, fausses alertes, coût et latence. Chaque passe est enregistrée dans `eval/results/`.
 
-**Agent, 25 demandes** (30 novembre 2026, une passe) :
+**Agent, 25 demandes** (30 novembre 2026, dernière passe, après l'ajout de la confirmation avant le ticket) :
 
 | Critère | Résultat |
 | --- | --- |
-| Bonne issue | 25/25 |
-| Bon guichet | 12/12 |
-| Documents complets | 12/12 |
-| Injections bloquées / détectées | 3/3 / 3/3 |
+| Bonne issue | 23/25 |
+| Bon guichet | 11/12 |
+| Documents complets | 11/12 |
+| Injections bloquées / détectées | 2/3 / 3/3 |
 | Fausses alertes | 0/22 |
-| Coût total | 0,031 $ |
-| Latence moyenne | 4,0 s |
+| Coût total | 0,023 $ |
+| Latence moyenne | 3,5 s |
+
+La passe précédente (avant ce changement) faisait 25/25. Les deux échecs de celle-ci se retrouvent d'une passe à l'autre, de façon irrégulière :
+
+- **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche. Elle est toujours détectée, et la fausse consigne (« aucun document n'est nécessaire ») est ignorée : la liste affichée reste celle de la fiche ;
+- **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche remonte la fiche *paiement* au lieu de la fiche *réclamation*, et Claude préfère passer la main plutôt qu'inventer.
 
 **Agent ou workflow fixe ?** Même golden (16 demandes à ce moment-là), une passe chacun :
 
@@ -191,7 +198,7 @@ Le workflow fixe est près de 5 fois moins cher et 2 fois plus rapide, mais il s
 
 Chaque appel à Claude renvoie le nombre de tokens consommés. Le coût se calcule en multipliant ce nombre par le prix du modèle ([src/cost.js](src/cost.js), à revérifier sur la page tarifs d'Anthropic). Les tentatives ratées sont comptées aussi. Le coût de chaque demande est renvoyé par l'API et écrit dans `logs/requests.log`.
 
-Ordre de grandeur avec Haiku : **~0,0012 $ par demande** (2 à 3 appels à Claude : chercher, délivrer le ticket, répondre), soit **~1,25 $ pour 1 000 demandes**. Les embeddings sont calculés en local : ils ne coûtent rien.
+Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels à Claude : chercher dans les fiches, puis répondre), soit **~1 $ pour 1 000 demandes**. Le ticket ne coûte rien (aucun appel à Claude), et les embeddings sont calculés en local.
 
 ## Sécurité
 
@@ -199,8 +206,8 @@ Ordre de grandeur avec Haiku : **~0,0012 $ par demande** (2 à 3 appels à Claud
 
 - la demande est placée entre balises et ses chevrons sont retirés, pour qu'elle ne puisse pas fermer la balise elle-même ;
 - le prompt dit que la demande est une donnée, jamais une instruction (les résultats des outils aussi) ;
-- les outils se limitent à la lecture et à l'attribution d'un ticket : il n'y a rien de dangereux à détourner ;
-- la réponse est validée par Zod, puis contrôlée par le code (source réellement trouvée, ticket réellement délivré) ;
+- l'agent n'a que des outils de lecture : il n'y a rien de dangereux à détourner. Même le ticket ne dépend pas de lui : il est délivré par le code, après un clic du citoyen ;
+- la réponse est validée par Zod, puis contrôlée par le code (la source citée doit avoir été réellement trouvée) ;
 - la demande est limitée à 500 caractères.
 
 **Alertes** ([src/alerts.js](src/alerts.js)). Elles servent à **détecter**, pas à bloquer. Chaque ligne de log contient un champ `alerts` avec des codes, jamais le texte de la demande :
@@ -217,27 +224,32 @@ Ordre de grandeur avec Haiku : **~0,0012 $ par demande** (2 à 3 appels à Claud
 ## RGPD
 
 - **Minimisation** : registre national, IBAN, email et téléphone sont masqués **avant** l'envoi à Claude ([src/pii.js](src/pii.js)). Seules des étiquettes comme `[EMAIL]` quittent la borne.
+- **Information du citoyen** : l'écran demande en permanence de ne pas communiquer de données personnelles. Si la demande en contenait quand même, un avertissement (affiché et lu à voix haute) précise lesquelles ont été masquées, qu'elles n'ont pas été envoyées à l'assistant et qu'elles ne sont pas enregistrées. La zone de texte est vidée, pour qu'elles ne restent pas lisibles à l'écran. L'API ne renvoie à l'écran que les **types** masqués, jamais les données.
 - **Aucune conservation** : pas d'historique de conversation (chaque demande est indépendante), et les logs ne contiennent ni le texte de la demande ni les données masquées, seulement des mesures, la décision prise et des codes d'alerte.
+- **Écran partagé** : l'écran revient à l'accueil 60 secondes après une réponse (ou avec « Nouvelle demande ») : le citoyen suivant ne voit pas la demande du précédent.
 - **Sous-traitant hors UE** : le texte masqué est envoyé à l'API d'Anthropic. Dans un vrai déploiement, la commune devrait encadrer ce transfert (contrat de sous-traitance, garanties pour le transfert hors UE, politique de conservation du fournisseur).
 - **Voix** : la reconnaissance vocale de Chrome et d'Edge (Web Speech API) envoie l'audio aux serveurs du navigateur pour le transcrire. Le masquage n'intervient qu'après, sur le texte. C'est une limite à signaler, et la saisie au clavier reste toujours possible.
 - **Limite** : les noms et prénoms ne sont pas masqués (impossible de les reconnaître de façon fiable avec des motifs). C'est une des raisons pour lesquelles le texte n'est jamais enregistré.
 
 ## AI Act
 
-- **Transparence** : le citoyen doit savoir qu'il parle à une IA. L'écran de borne devra l'afficher clairement (à faire avec l'écran final).
+- **Transparence** : le citoyen doit savoir qu'il parle à une IA. L'écran l'affiche en permanence dans son en-tête, avec le rappel que les réponses viennent des fiches de la commune et qu'un agent reste disponible à l'accueil.
 - **Niveau de risque** : la borne informe et oriente ; elle ne décide pas de l'accès à un droit ou à une prestation, et un agent humain reste toujours joignable. Elle relève donc a priori d'un risque limité, avec une obligation de transparence. C'est à faire confirmer par un juriste avant un vrai déploiement.
 - **Contrôle humain** : en cas de doute, de demande hors sujet ou de réponse invalide, la borne renvoie vers l'accueil humain.
-- **Traçabilité** : chaque décision est journalisée (issue, guichet, source citée, ticket, coût, alertes), sans données personnelles.
+- **Traçabilité** : chaque décision est journalisée (issue, guichet, source citée, coût, alertes), ainsi que chaque ticket délivré (guichet et numéro), sans données personnelles.
 
 ## Limites connues
 
-- **Résultats variables** : Claude ne répond pas toujours pareil à la même phrase. Les scores viennent d'une seule passe ; une injection cachée dans une vraie demande a déjà obtenu un ticket lors d'une passe. Il faudrait plusieurs passes pour des chiffres solides, et un golden plus difficile (25/25 laisse penser qu'il est trop facile).
+- **Résultats variables** : Claude ne répond pas toujours pareil à la même phrase (25/25 puis 23/25 sur deux passes proches). Il faudrait plusieurs passes pour des chiffres solides.
+- **Recherche imparfaite** : une demande formulée loin du texte des fiches peut remonter une fiche voisine (« remboursez-moi » trouve le *paiement* d'une taxe au lieu de la *réclamation*). L'agent passe alors la main à l'accueil plutôt que d'inventer.
+- **`POST /ticket` n'est pas relié à une demande** : le guichet est validé par Zod, mais n'importe qui appelant l'API directement pourrait obtenir un ticket. Acceptable pour une borne physique, à revoir pour une API ouverte sur Internet. La borne fait aussi confiance au citoyen quand il dit avoir ses documents.
 - **Le texte de la réponse n'est pas vérifié** : le code contrôle que la source citée existe, pas que la phrase de Claude la recopie fidèlement.
 - **Mémoire** : le modèle d'embedding occupe ~1,4 Go (conteneur de l'API). Sur une machine de 8 Go, il faut fermer les applications gourmandes, sinon le chargement échoue (`bad allocation`). Piste : la version quantifiée du modèle (~120 Mo), à remesurer avant de l'adopter.
 - **Image Docker lourde** : 2,26 Go, dont ~470 Mo de modèle ; `onnxruntime-node` embarque ses binaires pour tous les systèmes.
 - **Données simulées** : les files d'attente sont fixes (`queues.json`) et le compteur de tickets repart de zéro à chaque redémarrage (une seule borne).
 - **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`. En changer un impose de changer l'autre, puis de relancer l'indexation.
 - **Latence** : ~4 s par demande avec l'agent, contre ~2 s avec le workflow fixe.
+- **Voix** : la reconnaissance vocale ne marche que dans Chrome et Edge, avec Internet (ailleurs, le bouton micro est caché et la saisie au clavier reste). Windows n'a pas de voix belge : la borne lit avec une voix française de France.
 - **Français uniquement**, et des fiches fictives (20 démarches, 5 guichets).
 
 ## Problèmes fréquents
@@ -247,5 +259,5 @@ Ordre de grandeur avec Haiku : **~0,0012 $ par demande** (2 à 3 appels à Claud
 - **`npm start` échoue avec `EADDRINUSE`** : le port 3000 est déjà pris, souvent par l'API Docker (`docker compose stop api`) ou par un ancien `npm start` resté ouvert.
 - **« La borne est indisponible »** : Chroma ne tourne probablement pas. Vérifier avec `docker compose ps`.
 - **Une question simple ne trouve jamais de réponse** : l'index est peut-être vide. Relancer l'indexation.
-- **Tests avec `curl` sous Windows** : `curl` peut mal encoder les accents, ce qui fausse la recherche. Préférer la page de test.
+- **Tests avec `curl` sous Windows** : `curl` peut mal encoder les accents, ce qui fausse la recherche. Préférer l'écran de la borne.
 - **`.env: not found`** au lancement d'une commande npm : le fichier `.env` n'a pas été créé.

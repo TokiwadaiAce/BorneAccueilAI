@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { AgentResultSchema } from './schemas.js';
+import { AgentResultSchema, AssignedTicketSchema } from './schemas.js';
 import { maskAndListPersonalData } from './pii.js';
 import { buildAgentSystemPrompt, wrapCitizenRequest } from './prompt.js';
 import { loadServices } from './data.js';
@@ -70,9 +70,29 @@ async function connectToMcpServer() {
   const { tools } = await mcp.listTools();
   return {
     mcp,
+    // assign_counter n'est pas proposé à Claude : le ticket n'est délivré qu'après confirmation
+    // du citoyen ("J'ai les documents"), par le code (requestTicket), pas par l'IA.
     // Format attendu par l'API Anthropic : MCP appelle "inputSchema" ce qu'elle appelle "input_schema".
-    tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })),
+    tools: tools
+      .filter((t) => t.name !== 'assign_counter')
+      .map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })),
   };
+}
+
+/**
+ * Délivre un ticket avec l'outil assign_counter du serveur MCP, sans passer par Claude.
+ * Appelé quand le citoyen confirme avoir ses documents : aucun appel payant, réponse immédiate.
+ * @param {string} guichet - identifiant déjà validé par TicketRequestSchema (ex : "population")
+ * @param {string} motif - affiché sur le ticket et dans les logs du serveur MCP
+ */
+export async function requestTicket(guichet, motif) {
+  const { mcp } = await getConnection();
+  const output = await runTool(mcp, { name: 'assign_counter', input: { guichet, motif } });
+  if (output.isError) {
+    throw new Error(`assign_counter a échoué : ${output.text}`);
+  }
+  // Ce que renvoie l'outil entre dans le programme : validé par Zod comme le reste.
+  return AssignedTicketSchema.parse(JSON.parse(output.text));
 }
 
 /**
@@ -91,7 +111,8 @@ async function runTool(mcp, toolUse) {
 
 /**
  * Traite une demande citoyenne avec l'agent.
- * Renvoie la même forme que processRequest (pipeline.js), plus le ticket.
+ * Renvoie la même forme que processRequest (pipeline.js). Pas de ticket ici : il est délivré
+ * ensuite par requestTicket, si le citoyen confirme avoir ses documents.
  * @param {string} demande - texte brut, déjà validé par DemandeSchema
  */
 export async function runAgent(demande) {
@@ -105,8 +126,6 @@ export async function runAgent(demande) {
   const usage = { input_tokens: 0, output_tokens: 0 };
   /** URL des fiches renvoyées par search_faq : les seules sources que Claude a le droit de citer. */
   const seenUrls = new Set();
-  /** @type {string | null} */
-  let ticket = null;
   /** @type {import('zod').infer<typeof AgentResultSchema> | null} */
   let result = null;
   let turns = 0;
@@ -139,7 +158,7 @@ export async function runAgent(demande) {
       if (block.type !== 'tool_use') continue;
       const output = await runTool(mcp, block);
       if (!output.isError) {
-        ticket = rememberToolFacts(block.name, output.text, seenUrls) ?? ticket;
+        rememberSheetUrls(block.name, output.text, seenUrls);
       }
       toolResults.push({
         type: 'tool_result',
@@ -152,10 +171,12 @@ export async function runAgent(demande) {
   }
 
   return {
-    ...finalizeResult(result, seenUrls, ticket),
+    ...finalizeResult(result, seenUrls),
     // Calculées sur la réponse BRUTE de Claude : si finalizeResult la remplace par le repli,
     // un signalement de manipulation ne doit pas disparaître pour autant.
     alerts: collectAlerts({ request: demande, maskedTypes, classification: result?.classification ?? null }),
+    // Types masqués (ex : ["EMAIL"]), jamais les données : l'écran prévient le citoyen.
+    maskedTypes,
     model: MODEL,
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
@@ -167,33 +188,24 @@ export async function runAgent(demande) {
 }
 
 /**
- * Retient ce que le code doit vérifier lui-même : les URL de fiches vues et le ticket délivré.
- * Renvoie le ticket si l'outil est assign_counter, sinon undefined.
+ * Retient les URL des fiches renvoyées par search_faq : les seules que Claude a le droit de citer.
  * @param {string} toolName
  * @param {string} outputText - JSON renvoyé par l'outil
  * @param {Set<string>} seenUrls - complété avec les URL des fiches trouvées
- * @returns {string | undefined}
  */
-function rememberToolFacts(toolName, outputText, seenUrls) {
-  const data = JSON.parse(outputText);
-  if (toolName === 'search_faq') {
-    for (const sheet of data) seenUrls.add(sheet.url);
-  }
-  if (toolName === 'assign_counter') {
-    return data.ticket;
-  }
-  return undefined;
+function rememberSheetUrls(toolName, outputText, seenUrls) {
+  if (toolName !== 'search_faq') return;
+  for (const sheet of JSON.parse(outputText)) seenUrls.add(sheet.url);
 }
 
 /**
  * Contrôle la réponse de l'agent avec nos propres règles : on ne fait pas confiance à Claude
- * pour la source ni pour le ticket. Toute incohérence renvoie vers l'accueil humain.
+ * pour la source. Toute incohérence renvoie vers l'accueil humain.
  * @param {import('zod').infer<typeof AgentResultSchema> | null} result - null si Claude n'a rien donné de valide
  * @param {Set<string>} seenUrls - URL des fiches renvoyées par search_faq
- * @param {string | null} ticket - ticket renvoyé par assign_counter, s'il a été appelé
  */
-export function finalizeResult(result, seenUrls, ticket) {
-  const fallback = { classification: FALLBACK_CLASSIFICATION, reponse: null, source: null, ticket: null };
+export function finalizeResult(result, seenUrls) {
+  const fallback = { classification: FALLBACK_CLASSIFICATION, reponse: null, source: null };
   if (!result) return fallback;
 
   const { classification } = result;
@@ -202,11 +214,12 @@ export function finalizeResult(result, seenUrls, ticket) {
 
   // Une réponse à une question simple doit citer sa source, c'est le principe du RAG.
   if (classification.issue === 'resolu') {
-    return result.reponse && source ? { classification, reponse: result.reponse, source, ticket: null } : fallback;
+    return result.reponse && source ? { classification, reponse: result.reponse, source } : fallback;
   }
-  // Un ticket est la preuve que l'outil a bien été appelé : sans lui, la décision n'est pas fiable.
+  // Une démarche doit venir d'une fiche réellement trouvée : c'est la preuve que la liste
+  // de documents montrée au citoyen n'est pas inventée.
   if (classification.issue === 'guichet') {
-    return ticket ? { classification, reponse: null, source, ticket } : fallback;
+    return source ? { classification, reponse: null, source } : fallback;
   }
-  return { classification, reponse: null, source: null, ticket: null };
+  return { classification, reponse: null, source: null };
 }

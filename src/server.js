@@ -4,8 +4,9 @@
 // pipeline.js (workflow fixe) n'est plus appelé ici : il ne sert que de point de comparaison pour l'évaluation.
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { DemandeSchema } from './schemas.js';
-import { runAgent } from './agent.js';
+import { DemandeSchema, TicketRequestSchema } from './schemas.js';
+import { runAgent, requestTicket } from './agent.js';
+import { loadServices } from './data.js';
 import { MODEL } from './llm.js';
 import { logRequest } from './logger.js';
 
@@ -22,6 +23,14 @@ app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
 // Permet de vérifier que le serveur tourne (utile plus tard pour Docker).
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
+});
+
+// Nom, lieu et horaires des guichets, pour que l'écran affiche "Population, Espace Citoyens, guichet 1"
+// et pas seulement l'identifiant "population". Informations publiques, lues dans services.json :
+// une seule source, pas de copie dans la page.
+const SERVICES = loadServices();
+app.get('/services', (req, res) => {
+  res.json(SERVICES);
 });
 
 app.post('/demande', async (req, res) => {
@@ -47,7 +56,6 @@ app.post('/demande', async (req, res) => {
       issue: result.classification.issue,
       guichet: result.classification.guichet,
       source: result.source,
-      ticket: result.ticket,
       alerts: result.alerts,
       ...(result.failed ? { error: 'Réponse de Claude invalide' } : {}),
     });
@@ -56,7 +64,9 @@ app.post('/demande', async (req, res) => {
       classification: result.classification,
       reponse: result.reponse,
       source: result.source,
-      ticket: result.ticket,
+      // Seulement les TYPES masqués (ex : ["REGISTRE_NATIONAL"]) : l'écran prévient le citoyen
+      // de ne pas donner ce genre d'information. Les données elles-mêmes ne quittent jamais pii.js.
+      donneesMasquees: result.maskedTypes,
       cost: result.cost,
       latencyMs,
     });
@@ -68,6 +78,33 @@ app.post('/demande', async (req, res) => {
       error: error instanceof Error ? error.message : String(error),
     });
     res.status(503).json({ error: "La borne est indisponible, merci de vous adresser à l'accueil." });
+  }
+});
+
+// Deuxième étape d'une démarche : le citoyen a vu la liste des documents et confirme les avoir.
+// Le ticket est délivré par le code (outil assign_counter du serveur MCP), sans appel à Claude.
+// Limite connue : rien ne relie ce ticket à une demande précédente ; le guichet est seulement
+// validé par Zod. Acceptable pour une borne physique, à revoir pour une API ouverte sur Internet.
+app.post('/ticket', async (req, res) => {
+  const parsed = TicketRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Requête invalide' });
+    return;
+  }
+
+  const start = Date.now();
+  try {
+    const ticket = await requestTicket(parsed.data.guichet, parsed.data.motif);
+    // RGPD : le motif (une phrase sur la demande) n'est pas enregistré, seulement le guichet et le numéro.
+    await logRequest({ event: 'ticket', guichet: ticket.guichet, ticket: ticket.ticket, latencyMs: Date.now() - start });
+    res.json({ ticket: ticket.ticket, guichet: ticket.guichet, attenteEstimeeMinutes: ticket.attenteEstimeeMinutes });
+  } catch (error) {
+    await logRequest({
+      event: 'ticket',
+      latencyMs: Date.now() - start,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    res.status(503).json({ error: "Impossible de délivrer le ticket, merci de vous adresser à l'accueil." });
   }
 });
 

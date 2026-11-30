@@ -9,7 +9,8 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
 
 /**
  * @typedef {object} RequestLog
- * @property {string} model
+ * @property {'ticket'} [event] - "ticket" pour POST /ticket ; absent pour une demande (POST /demande)
+ * @property {string} [model] - absent pour un ticket (aucun appel à Claude)
  * @property {number} latencyMs
  * @property {number} [inputTokens] - absents si l'API Claude n'a pas répondu du tout
  * @property {number} [outputTokens]
@@ -17,7 +18,7 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * @property {number} [attempts] - tentatives (pour l'agent : nombre de tours de la boucle)
  * @property {number} [claudeCalls] - nombre d'appels à Claude pour cette demande
  * @property {string | null} [source] - URL de la fiche utilisée, le cas échéant
- * @property {string | null} [ticket] - numéro de ticket délivré par assign_counter, le cas échéant
+ * @property {string} [ticket] - numéro de ticket délivré par assign_counter (ligne "ticket")
  * @property {string[]} [alerts] - codes d'alerte de sécurité (alerts.js), jamais le texte de la demande
  * @property {string} [issue] - absent si la demande a échoué
  * @property {string | null} [guichet]

@@ -3,29 +3,86 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Borne de Blancherive – page de test</title>
-  <style>
-    /* Page de test volontairement sobre : la vraie borne sera dessinée au jour 5. */
-    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
-    textarea { width: 100%; font-size: 1rem; box-sizing: border-box; }
-    button { margin-top: 0.5rem; padding: 0.5rem 1.5rem; font-size: 1rem; }
-    pre { background: #f2f2f2; padding: 1rem; white-space: pre-wrap; }
-    .error { color: #b00020; }
-  </style>
+  <title>Borne d'accueil – Blancherive</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Borne d'accueil – page de test</h1>
+  <header class="top">
+    <p class="brand">Ville de Blancherive · Hôtel de Ville</p>
+    <!-- AI Act : le citoyen doit savoir qu'il échange avec une IA, et qu'un humain reste joignable. -->
+    <p class="ai-notice" role="note">
+      Vous échangez avec un <strong>assistant automatique</strong> (intelligence artificielle).
+      Ses réponses viennent des fiches de la commune. Un agent reste à votre disposition à l'accueil.
+    </p>
+  </header>
 
-  <form id="form">
-    <label for="demande">Votre demande :</label>
-    <textarea id="demande" rows="3" maxlength="500" required
-      placeholder="Ex : Je viens d'emménager dans la commune"></textarea>
-    <button type="submit">Envoyer</button>
-  </form>
+  <main>
+    <section class="ask">
+      <h1>Bonjour, que puis-je faire pour vous ?</h1>
 
-  <p id="status"></p>
-  <pre id="result" hidden></pre>
+      <!-- Caché par défaut : voice.js ne l'affiche que si le navigateur sait reconnaître la voix. -->
+      <button id="mic" class="mic" type="button" hidden>
+        <span class="mic-icon" aria-hidden="true">🎤</span>
+        <span id="mic-label">Appuyez et parlez</span>
+      </button>
 
-  <script src="app.js"></script>
+      <form id="form">
+        <label for="demande">Ou écrivez votre demande :</label>
+        <textarea id="demande" rows="2" maxlength="500" required
+          placeholder="Ex : Je viens d'emménager dans la commune"></textarea>
+        <button id="send" type="submit">Envoyer</button>
+      </form>
+
+      <p class="privacy">Ne communiquez pas de données personnelles (numéro national, compte bancaire, téléphone, email) : la borne n'en a pas besoin.</p>
+    </section>
+
+    <p id="status" aria-live="polite"></p>
+    <!-- Affiché seulement si pii.js a masqué des données dans la demande (rempli par app.js). -->
+    <p id="privacy-alert" class="privacy-alert" role="alert" hidden></p>
+    <section id="result" aria-live="polite" hidden></section>
+    <button id="restart" class="restart" type="button" hidden>Nouvelle demande</button>
+  </main>
+
+  <!-- Les 3 issues possibles. app.js copie le bon modèle et le remplit (textContent, jamais innerHTML). -->
+  <template id="tpl-resolu">
+    <article class="card card-answer">
+      <p class="answer"></p>
+      <p class="source">Source : <span></span></p>
+    </article>
+  </template>
+
+  <!-- Démarche, étape 1 : le citoyen vérifie qu'il a ses documents AVANT de prendre une place dans la file. -->
+  <template id="tpl-documents">
+    <article class="card card-documents">
+      <p class="counter"></p>
+      <p class="intro">Dans le cadre de la démarche, vous aurez besoin des documents suivants :</p>
+      <ul class="documents"></ul>
+      <p class="source">Détails : <span></span></p>
+      <div class="choices">
+        <button class="take-ticket" type="button">J'ai les documents, prendre mon ticket</button>
+        <button class="back-home" type="button">Retour à l'accueil</button>
+      </div>
+    </article>
+  </template>
+
+  <!-- Démarche, étape 2 : le ticket, délivré seulement après confirmation. -->
+  <template id="tpl-ticket">
+    <article class="card card-ticket">
+      <p class="ticket-label">Votre ticket</p>
+      <p class="ticket-number"></p>
+      <p class="counter"></p>
+      <p class="wait"></p>
+    </article>
+  </template>
+
+  <template id="tpl-accueil">
+    <article class="card card-desk">
+      <p class="desk-title">Un agent va vous aider</p>
+      <p class="desk-place"></p>
+    </article>
+  </template>
+
+  <!-- type="module" : app.js importe voice.js, sans variables globales. -->
+  <script type="module" src="app.js"></script>
 </body>
 </html>

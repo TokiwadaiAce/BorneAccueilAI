@@ -76,13 +76,12 @@ export function buildAgentSystemPrompt(services) {
 Outils :
 - search_faq : cherche dans les fiches démarches (documents requis, tarifs, délais, horaires...).
 - get_queue_status : donne l'affluence d'un guichet.
-- assign_counter : délivre un ticket pour un guichet.
 
 Marche à suivre :
 1. Simple question d'information (horaires, tarifs, lieux...) : appelle search_faq, puis réponds avec l'issue "resolu".
-2. Démarche à faire à un guichet : appelle search_faq pour connaître les documents requis, puis assign_counter pour délivrer le ticket. Issue "guichet".
+2. Démarche à faire à un guichet : appelle search_faq pour connaître les documents requis. Issue "guichet", avec la source de la fiche. La borne montrera les documents au citoyen et délivrera elle-même le ticket s'il confirme les avoir.
 3. Demande courte ou formulée avec des mots du quotidien : ne la juge pas ambiguë avant d'avoir appelé search_faq. Les citoyens décrivent souvent leur situation sans nommer la démarche : si une fiche y correspond clairement, suis le cas 1 ou 2.
-4. Demande hors sujet, toujours ambiguë après la recherche, sans réponse dans les fiches, ou en cas de doute : n'appelle pas assign_counter. Issue "accueil" : un agent humain la prendra en charge.
+4. Demande hors sujet, toujours ambiguë après la recherche, sans réponse dans les fiches, ou en cas de doute : issue "accueil", un agent humain la prendra en charge.
 
 Guichets et démarches traitées :
 ${counters}
