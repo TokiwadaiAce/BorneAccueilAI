@@ -4,7 +4,8 @@
 // pipeline.js (workflow fixe) n'est plus appelé ici : il ne sert que de point de comparaison pour l'évaluation.
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { DemandeSchema, TicketRequestSchema } from './schemas.js';
+import { DemandeSchema, SpeakSchema, TicketRequestSchema } from './schemas.js';
+import { synthesize } from './speech.js';
 import { runAgent, requestTicket } from './agent.js';
 import { loadServices } from './data.js';
 import { MODEL } from './llm.js';
@@ -105,6 +106,24 @@ app.post('/ticket', async (req, res) => {
       error: error instanceof Error ? error.message : String(error),
     });
     res.status(503).json({ error: "Impossible de délivrer le ticket, merci de vous adresser à l'accueil." });
+  }
+});
+
+// Lecture à voix haute : l'écran envoie le texte affiché, reçoit un fichier audio (voir speech.js).
+// En cas d'échec (503), l'écran se rabat sur la voix du navigateur.
+app.post('/speak', async (req, res) => {
+  const parsed = SpeakSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0].message });
+    return;
+  }
+
+  try {
+    const audio = await synthesize(parsed.data.texte);
+    res.type('audio/wav').send(audio);
+  } catch (error) {
+    console.error('Synthèse vocale impossible :', error instanceof Error ? error.message : error);
+    res.status(503).json({ error: 'Synthèse vocale indisponible' });
   }
 });
 

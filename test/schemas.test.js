@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ClassificationSchema, DemandeSchema } from '../src/schemas.js';
+import { ClassificationSchema, DemandeSchema, SpeakSchema } from '../src/schemas.js';
+
+test('accepte un texte à lire, refuse un texte vide ou trop long', () => {
+  assert.equal(SpeakSchema.safeParse({ texte: 'Bonjour' }).success, true);
+  assert.equal(SpeakSchema.safeParse({ texte: '   ' }).success, false);
+  assert.equal(SpeakSchema.safeParse({ texte: 'a'.repeat(1001) }).success, false);
+});
 
 test('accepte une demande normale et retire les espaces autour', () => {
   const result = DemandeSchema.safeParse({ demande: '  Je viens de déménager  ' });

@@ -99,6 +99,11 @@ export const DemandeSchema = z.object({
   demande: z.string().trim().min(1, 'La demande est vide').max(500, 'La demande est trop longue'),
 });
 
+/** Corps de la requête POST /speak : le texte que la borne doit lire à voix haute. */
+export const SpeakSchema = z.object({
+  texte: z.string().trim().min(1, 'Le texte est vide').max(1000, 'Le texte est trop long'),
+});
+
 /**
  * Corps de la requête POST /ticket, envoyée quand le citoyen confirme avoir ses documents.
  * Mêmes limites que les paramètres de l'outil assign_counter (src/mcp/server.js).

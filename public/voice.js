@@ -64,11 +64,42 @@ export function listen({ onText, onEnd, onError }) {
   return () => recognition.stop();
 }
 
+// Lecture en cours : gardée pour pouvoir la couper (nouvelle demande, retour à l'accueil).
+/** @type {AbortController | undefined} */
+let pendingRequest;
+/** @type {HTMLAudioElement | undefined} */
+let currentAudio;
+
 /**
  * Lit un texte à voix haute, en coupant la lecture précédente.
+ * Voix principale : celle du serveur (Piper), la même sur tous les ordinateurs.
+ * Si le serveur ne répond pas, on se rabat sur la voix du navigateur plutôt que de rester muet.
  * @param {string} text
  */
-export function speak(text) {
+export async function speak(text) {
+  stopSpeaking();
+  const request = new AbortController();
+  pendingRequest = request;
+  try {
+    const response = await fetch('/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texte: text }),
+      signal: request.signal,
+    });
+    if (!response.ok) throw new Error('Synthèse indisponible');
+    const url = URL.createObjectURL(await response.blob());
+    currentAudio = new Audio(url);
+    currentAudio.onended = () => URL.revokeObjectURL(url);
+    await currentAudio.play();
+  } catch (error) {
+    // Coupée volontairement (stopSpeaking) : rien à lire. Sinon : voix du navigateur.
+    if (!request.signal.aborted) speakWithBrowser(text);
+  }
+}
+
+/** Voix du navigateur : solution de secours, sa qualité dépend de l'ordinateur. */
+function speakWithBrowser(/** @type {string} */ text) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
@@ -91,5 +122,7 @@ function findFrenchVoice() {
 
 /** Coupe la lecture en cours (nouvelle demande, retour à l'accueil). */
 export function stopSpeaking() {
+  pendingRequest?.abort();
+  currentAudio?.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }

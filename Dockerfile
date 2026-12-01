@@ -21,6 +21,19 @@ RUN npm ci --omit=dev --onnxruntime-node-install-cuda=skip
 COPY src/rag/embedding.js ./src/rag/embedding.js
 RUN node -e "import('./src/rag/embedding.js').then((m) => m.embeddingFunction.generate(['préchargement']))"
 
+# Piper : synthèse vocale locale (la borne lit ses réponses à voix haute), identique sur tous les PC
+# car elle ne dépend ni du navigateur ni des voix installées sur la machine.
+# Programme (~25 Mo) + voix française "siwis" (~60 Mo), téléchargés ici pour la même raison que le modèle
+# d'embedding : rien à télécharger le jour de la démo. Voix fixée sur la version v1.0.0 : les fichiers
+# récents du dépôt ne sont plus compatibles avec ce Piper (erreur "Phonemes must be one codepoint"). curl n'est gardé que le temps du téléchargement.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && ARCH="$(uname -m)" \
+    && curl -fsSL "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_${ARCH}.tar.gz" | tar -xz -C /opt \
+    && mkdir /opt/voices \
+    && curl -fsSL -o /opt/voices/fr.onnx "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx" \
+    && curl -fsSL -o /opt/voices/fr.onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json" \
+    && apt-get purge -y curl ca-certificates && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+
 COPY src ./src
 COPY data ./data
 COPY public ./public
