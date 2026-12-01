@@ -219,7 +219,20 @@ function showDocuments(body) {
   card.querySelector('.back-home')?.addEventListener('click', resetScreen);
 
   resultBox.replaceChildren(card);
-  return `Pour cette démarche au guichet ${counter.nom}, vous aurez besoin des documents affichés à l'écran. Si vous les avez, vous pouvez prendre votre ticket.`;
+  // La voix cite les documents : une personne qui regarde ailleurs ou lit mal les entend quand même.
+  if (documents.length === 0) {
+    return `Pour cette démarche au guichet ${counter.nom}, aucun document particulier n'est nécessaire. Vous pouvez prendre votre ticket.`;
+  }
+  return `Pour cette démarche au guichet ${counter.nom}, vous aurez besoin de : ${joinWithAnd(documents)}. Si vous les avez, vous pouvez prendre votre ticket.`;
+}
+
+/**
+ * Fait une liste lisible à voix haute : ["a", "b", "c"] devient "a, b et c".
+ * @param {string[]} items
+ */
+function joinWithAnd(items) {
+  if (items.length === 1) return items[0];
+  return `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`;
 }
 
 /**
