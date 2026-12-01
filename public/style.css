@@ -1,4 +1,5 @@
-/* Écran de la borne : grands caractères et fort contraste, lisibles debout à un mètre de l'écran. */
+/* Écran de borne tactile : plein écran, sans défilement de la page, très gros boutons (doigt, pas souris),
+   fort contraste, lisible debout à un mètre. Le contenu seul défile si une réponse est longue. */
 
 :root {
   --blue: #0b4f8a;
@@ -10,109 +11,140 @@
   --ticket: #fff7e0;
   --ticket-border: #e0b84c;
   --error: #b00020;
-  --radius: 1rem;
+  --radius: 1.25rem;
+  --touch: 4.5rem; /* hauteur minimale d'une zone à toucher */
 }
 
 * { box-sizing: border-box; }
 
+html, body { height: 100%; }
+
 body {
   margin: 0;
+  display: flex; flex-direction: column;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 1.375rem;
-  line-height: 1.45;
+  font-size: 1.6rem;
+  line-height: 1.4;
   color: var(--ink);
-  background: var(--background);
+  /* Fond : ciel dégradé et silhouette de la ville (background.svg) collée en bas, sur toute la largeur.
+     Les cartes blanches passent par-dessus : le texte reste lisible quel que soit le dessin. */
+  background: url("background.svg") center bottom / 100% auto no-repeat, linear-gradient(#cfe3f5, var(--background) 70%);
+  background-attachment: fixed;
+  /* Borne : pas de sélection de texte, pas de zoom par double toucher. Le champ de saisie reste utilisable. */
+  user-select: none;
+  touch-action: manipulation;
+}
+textarea { user-select: text; }
+
+/* En-tête : le nom de la ville, grand et centré. */
+.top { background: var(--blue); color: #fff; text-align: center; padding: 1.25rem 1.5rem; }
+.brand { margin: 0; font-weight: 800; font-size: 2.6rem; letter-spacing: 0.02em; }
+.brand-sub { margin: 0.1rem 0 0; font-size: 1.3rem; opacity: 0.9; }
+
+/* Pied : la mention IA reste toujours visible. */
+.ai-notice {
+  background: var(--paper); color: var(--muted); text-align: center;
+  padding: 0.75rem 1.5rem; font-size: 1.05rem; border-top: 2px solid #c9d3de;
 }
 
-/* En-tête : nom de la ville et mention IA, toujours visibles. */
-.top { background: var(--blue); color: #fff; padding: 1rem 1.5rem; }
-.brand { margin: 0; font-weight: 700; font-size: 1.1rem; letter-spacing: 0.02em; }
-.ai-notice { margin: 0.5rem 0 0; font-size: 1rem; opacity: 0.95; }
+/* Zone centrale : prend toute la place restante et défile seule. */
+main {
+  flex: 1; overflow-y: auto;
+  width: 100%; max-width: 70rem; margin: 0 auto;
+  padding: 1.5rem 1.5rem 2rem;
+}
 
-main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-
-h1 { font-size: 2rem; text-align: center; margin: 1rem 0 1.5rem; }
+h1 { font-size: 2.6rem; line-height: 1.2; text-align: center; margin: 0.5rem 0 1.5rem; }
 
 /* Gros bouton micro : la façon principale de faire sa demande. */
 .mic {
-  display: flex; align-items: center; justify-content: center; gap: 1rem;
-  width: 100%; padding: 1.5rem; margin-bottom: 1.5rem;
-  font-size: 1.75rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 1.25rem;
+  width: 100%; min-height: 9rem; padding: 1.5rem; margin-bottom: 1.5rem;
+  font-size: 2.2rem; font-weight: 800;
   color: #fff; background: var(--blue);
   border: none; border-radius: var(--radius); cursor: pointer;
+  box-shadow: 0 6px 0 var(--blue-dark);
 }
 .mic[hidden] { display: none; }
-.mic:hover:not(:disabled) { background: var(--blue-dark); }
-.mic-icon { font-size: 2.5rem; }
+.mic:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--blue-dark); }
+.mic-icon { font-size: 3.5rem; }
 /* Pendant l'écoute : le bouton pulse, pour montrer que la borne écoute. */
-.mic.listening { background: var(--error); animation: pulse 1.2s ease-in-out infinite; }
+.mic.listening { background: var(--error); box-shadow: 0 6px 0 #7a0016; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.7; } }
 
-form { display: grid; gap: 0.5rem; }
-label { color: var(--muted); }
+form { display: grid; gap: 0.75rem; }
+label { color: var(--muted); font-size: 1.3rem; }
 textarea {
-  width: 100%; padding: 0.75rem; font: inherit;
-  border: 2px solid #b8c4d0; border-radius: 0.5rem; resize: vertical;
+  width: 100%; padding: 1rem; font: inherit; min-height: 7rem;
+  border: 3px solid #b8c4d0; border-radius: 0.75rem; resize: none; background: var(--paper);
 }
-textarea:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+textarea:focus { outline: 4px solid var(--blue); outline-offset: 2px; }
 
 button { font: inherit; }
-#send, .restart {
-  justify-self: end; padding: 0.6rem 2rem;
-  color: #fff; background: var(--blue); border: none; border-radius: 0.5rem; cursor: pointer;
+/* Tous les boutons : grande zone tactile. */
+#send, .restart, .choices button {
+  min-height: var(--touch); padding: 0.75rem 2.5rem;
+  font-weight: 800; border-radius: 1rem; cursor: pointer;
 }
+#send, .restart { color: #fff; background: var(--blue); border: none; }
+#send { justify-self: end; }
 button:disabled { opacity: 0.5; cursor: wait; }
 
-.privacy { font-size: 1rem; color: var(--muted); margin-top: 1rem; }
+.privacy { font-size: 1.1rem; color: var(--muted); margin: 1rem 0 0; text-align: center; }
 
-#status { min-height: 1.5em; text-align: center; font-weight: 600; }
+#status { min-height: 1.5em; text-align: center; font-weight: 700; font-size: 1.6rem; }
+#status.error { color: var(--error); }
 
 /* Avertissement quand la demande contenait des données personnelles (masquées par l'API). */
 .privacy-alert {
-  margin: 0 0 1rem; padding: 1rem 1.25rem;
-  background: #fff4e5; border-left: 6px solid #e07b00; border-radius: 0.5rem;
-  font-size: 1.1rem;
+  margin: 0 0 1rem; padding: 1.25rem 1.5rem;
+  background: #fff4e5; border-left: 8px solid #e07b00; border-radius: 0.75rem;
+  font-size: 1.4rem;
 }
 .privacy-alert[hidden] { display: none; }
-#status.error { color: var(--error); }
 
 /* Les cartes de résultat */
-.card { background: var(--paper); border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); }
-.answer { font-size: 1.6rem; margin: 0 0 1rem; }
-.source { font-size: 0.95rem; color: var(--muted); margin: 1rem 0 0; overflow-wrap: anywhere; }
+.card { background: var(--paper); border-radius: var(--radius); padding: 2rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.1); }
+.answer { font-size: 2.1rem; margin: 0 0 1rem; }
+.source { font-size: 1.05rem; color: var(--muted); margin: 1rem 0 0; overflow-wrap: anywhere; }
 
-.counter { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 600; }
+.counter { margin: 0 0 1rem; font-size: 2rem; font-weight: 700; color: var(--blue); }
 
 /* Démarche, étape 1 : la liste des documents et les deux choix. */
 .intro { margin: 0 0 0.75rem; }
 .documents { margin: 0 0 0.5rem; }
-.documents li { margin-bottom: 0.4rem; }
-.choices { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; }
-.choices button { flex: 1 1 16rem; padding: 1rem; border-radius: 0.75rem; cursor: pointer; font-weight: 700; }
-.take-ticket { color: #fff; background: var(--blue); border: none; }
-.back-home { color: var(--blue); background: var(--paper); border: 2px solid var(--blue); }
+.documents li { margin-bottom: 0.6rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 1.75rem; }
+.choices button { flex: 1 1 22rem; min-height: 6rem; font-size: 1.7rem; }
+.take-ticket { color: #fff; background: var(--blue); border: none; box-shadow: 0 5px 0 var(--blue-dark); }
+.back-home { color: var(--blue); background: var(--paper); border: 3px solid var(--blue); }
 
 /* Démarche, étape 2 : le ticket. */
-.card-ticket { background: var(--ticket); border: 3px dashed var(--ticket-border); text-align: center; }
-.ticket-label { margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 1rem; }
-.ticket-number { margin: 0; font-size: 4.5rem; font-weight: 800; line-height: 1.1; }
+.card-ticket { background: var(--ticket); border: 4px dashed var(--ticket-border); text-align: center; }
+.ticket-label { margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 1.3rem; }
+.ticket-number { margin: 0; font-size: 7rem; font-weight: 800; line-height: 1.1; }
 .card-ticket .counter { margin: 0.25rem 0 0.5rem; }
 .wait { margin: 0; color: var(--muted); }
 
 .card-desk, .card-off-topic, .card-emergency { text-align: center; }
 .card-off-topic p:last-child { margin: 0; color: var(--muted); }
 /* Urgence : bordure et titre rouges, pour que le message ne passe pas inaperçu. */
-.card-emergency { border: 4px solid var(--error); }
+.card-emergency { border: 6px solid var(--error); }
 .card-emergency .desk-title { color: var(--error); }
-.card-emergency p:last-child { margin: 0; font-size: 1.2rem; }
-.desk-title { font-size: 1.8rem; font-weight: 700; margin: 0 0 0.5rem; }
+.card-emergency p:last-child { margin: 0; font-size: 1.7rem; }
+.desk-title { font-size: 2.4rem; font-weight: 800; margin: 0 0 0.75rem; }
 .desk-place { margin: 0; }
 
-.restart { display: block; margin: 1.5rem auto 0; }
+.restart { display: block; margin: 2rem auto 0; }
 .restart[hidden] { display: none; }
 
-@media (max-width: 40rem) {
-  body { font-size: 1.125rem; }
-  h1 { font-size: 1.5rem; }
-  .ticket-number { font-size: 3.5rem; }
+/* Écran plus petit (test sur un ordinateur ou un téléphone) : tailles réduites. */
+@media (max-width: 48rem) {
+  body { font-size: 1.2rem; }
+  .brand { font-size: 1.8rem; }
+  h1 { font-size: 1.8rem; }
+  .mic { min-height: 6rem; font-size: 1.5rem; }
+  .mic-icon { font-size: 2.2rem; }
+  .answer { font-size: 1.5rem; }
+  .ticket-number { font-size: 4.5rem; }
 }

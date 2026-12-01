@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice">
+  <!-- Fond de la borne : la ville fictive de Blancherive. Dessin simple et discret, couleurs douces,
+       pour que le texte et les boutons restent lisibles par-dessus. -->
+
+  <!-- Collines au loin -->
+  <path d="M0 380 Q250 300 520 360 T1050 340 T1600 370 V600 H0Z" fill="#c4d6e6"/>
+  <path d="M0 430 Q300 370 640 420 T1200 410 T1600 430 V600 H0Z" fill="#b3c9dc"/>
+
+  <!-- Maisons à gauche -->
+  <g fill="#e9dfd0">
+    <rect x="60" y="420" width="120" height="120"/>
+    <rect x="200" y="440" width="100" height="100"/>
+    <rect x="330" y="410" width="110" height="130"/>
+  </g>
+  <g fill="#b5654a">
+    <path d="M50 420 L120 365 L190 420Z"/>
+    <path d="M190 440 L250 392 L310 440Z"/>
+    <path d="M320 410 L385 352 L450 410Z"/>
+  </g>
+
+  <!-- Hôtel de ville au centre : corps, colonnes, tour d'horloge et drapeau -->
+  <g>
+    <rect x="560" y="400" width="480" height="140" fill="#f3ece0"/>
+    <path d="M540 400 L800 340 L1060 400Z" fill="#8a97a8"/>
+    <rect x="740" y="250" width="120" height="150" fill="#ece3d3"/>
+    <path d="M730 250 L800 170 L870 250Z" fill="#6f7d90"/>
+    <rect x="799" y="120" width="3" height="52" fill="#555"/>
+    <path d="M802 122 L840 134 L802 146Z" fill="#0b4f8a"/>
+    <circle cx="800" cy="305" r="34" fill="#fff" stroke="#7a6a52" stroke-width="5"/>
+    <path d="M800 305 V283 M800 305 L816 313" stroke="#333" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <g fill="#d8cdb8">
+      <rect x="590" y="415" width="16" height="125"/>
+      <rect x="640" y="415" width="16" height="125"/>
+      <rect x="944" y="415" width="16" height="125"/>
+      <rect x="994" y="415" width="16" height="125"/>
+    </g>
+    <g fill="#9db4cb">
+      <rect x="690" y="430" width="34" height="56" rx="17"/>
+      <rect x="876" y="430" width="34" height="56" rx="17"/>
+      <rect x="760" y="460" width="80" height="80" rx="40" fill="#7f6a54"/>
+    </g>
+  </g>
+
+  <!-- Maisons à droite -->
+  <g fill="#e6dccb">
+    <rect x="1160" y="430" width="110" height="110"/>
+    <rect x="1290" y="405" width="120" height="135"/>
+    <rect x="1430" y="440" width="100" height="100"/>
+  </g>
+  <g fill="#a85a45">
+    <path d="M1150 430 L1215 375 L1280 430Z"/>
+    <path d="M1280 405 L1350 345 L1420 405Z"/>
+    <path d="M1420 440 L1480 392 L1540 440Z"/>
+  </g>
+  <g fill="#9db4cb">
+    <rect x="1195" y="460" width="24" height="34"/>
+    <rect x="1335" y="440" width="24" height="34"/>
+    <rect x="95" y="450" width="24" height="34"/>
+    <rect x="360" y="440" width="24" height="34"/>
+  </g>
+
+  <!-- Arbres -->
+  <g fill="#7fa88a">
+    <circle cx="500" cy="490" r="34"/>
+    <circle cx="1100" cy="490" r="34"/>
+    <circle cx="30" cy="480" r="30"/>
+    <circle cx="1575" cy="485" r="30"/>
+  </g>
+  <g fill="#6b5a48">
+    <rect x="497" y="505" width="6" height="40"/>
+    <rect x="1097" y="505" width="6" height="40"/>
+  </g>
+
+  <!-- Place pavée -->
+  <rect x="0" y="540" width="1600" height="60" fill="#a9b6c3"/>
+</svg>

@@ -8,12 +8,8 @@
 </head>
 <body>
   <header class="top">
-    <p class="brand">Ville de Blancherive · Hôtel de Ville</p>
-    <!-- AI Act : le citoyen doit savoir qu'il échange avec une IA, et qu'un humain reste joignable. -->
-    <p class="ai-notice" role="note">
-      Vous échangez avec un <strong>assistant automatique</strong> (intelligence artificielle).
-      Ses réponses viennent des fiches de la commune. Un agent reste à votre disposition à l'accueil.
-    </p>
+    <p class="brand">Ville de Blancherive</p>
+    <p class="brand-sub">Hôtel de Ville · Borne d'accueil</p>
   </header>
 
   <main>
@@ -42,6 +38,13 @@
     <section id="result" aria-live="polite" hidden></section>
     <button id="restart" class="restart" type="button" hidden>Nouvelle demande</button>
   </main>
+
+  <!-- AI Act : le citoyen doit savoir qu'il échange avec une IA, et qu'un humain reste joignable.
+       En bas de l'écran, toujours visible, quel que soit le contenu affiché au-dessus. -->
+  <footer class="ai-notice" role="note">
+    Vous échangez avec un <strong>assistant automatique</strong> (intelligence artificielle).
+    Ses réponses viennent des fiches de la commune. Un agent reste à votre disposition à l'accueil.
+  </footer>
 
   <!-- Les 3 issues possibles. app.js copie le bon modèle et le remplit (textContent, jamais innerHTML). -->
   <template id="tpl-resolu">
