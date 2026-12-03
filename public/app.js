@@ -7,6 +7,9 @@ import { canListen, listen, speak, stopSpeaking } from './voice.js';
 // Retour à l'écran d'accueil après une minute : le citoyen suivant ne voit pas la demande du précédent.
 const RESET_DELAY_MS = 60_000;
 
+// Réduction maximale des tailles pour faire tenir un contenu long à l'écran (60 % : encore lisible).
+const MIN_FIT = 0.6;
+
 // Nom lisible des étiquettes de masquage de pii.js, pour l'avertissement au citoyen.
 /** @type {Record<string, string>} */
 const PERSONAL_DATA_NAMES = {
@@ -25,6 +28,7 @@ const status = /** @type {HTMLParagraphElement} */ (document.getElementById('sta
 const resultBox = /** @type {HTMLElement} */ (document.getElementById('result'));
 const restartButton = /** @type {HTMLButtonElement} */ (document.getElementById('restart'));
 const privacyAlert = /** @type {HTMLParagraphElement} */ (document.getElementById('privacy-alert'));
+const main = /** @type {HTMLElement} */ (document.querySelector('main'));
 
 /** Contenu de services.json (nom et lieu des guichets), null tant qu'il n'est pas chargé. */
 let services = null;
@@ -35,6 +39,9 @@ let stopListening = null;
 
 loadServices();
 micButton.hidden = !canListen();
+fitToScreen();
+// L'écran change de taille (rotation, fenêtre redimensionnée) : on refait tenir le contenu.
+window.addEventListener('resize', fitToScreen);
 
 form.addEventListener('submit', (event) => {
   // Empêche le navigateur de recharger la page (comportement par défaut d'un formulaire).
@@ -130,13 +137,36 @@ async function submitRequest(demande) {
     const answer = showResult(body);
     speak(warning ? `${warning} ${answer}` : answer);
     resultBox.hidden = false;
+    // La réponse prend la place du formulaire (en cas d'erreur, le formulaire reste pour réessayer).
+    document.body.classList.add('result-mode');
   } catch {
     showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
   } finally {
     setBusy(false);
     restartButton.hidden = false;
     resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+    fitToScreen();
   }
+}
+
+/**
+ * Fait tenir tout le contenu à l'écran, sans défilement.
+ * Les tailles suivent déjà l'écran (règle "html" de style.css) ; si un contenu long dépasse encore
+ * (longue liste de documents sur un petit écran), on réduit toutes les tailles par pas de 5 %,
+ * sans descendre sous MIN_FIT. Si même ça ne suffit pas, la zone centrale peut défiler :
+ * mieux vaut défiler que couper du texte.
+ */
+function fitToScreen() {
+  const root = document.documentElement;
+  let fit = 1;
+  root.style.setProperty('--fit', '1');
+  main.classList.remove('can-scroll');
+  // scrollHeight > clientHeight : le contenu est plus haut que la zone disponible.
+  while (main.scrollHeight > main.clientHeight && fit > MIN_FIT) {
+    fit = Math.round((fit - 0.05) * 100) / 100;
+    root.style.setProperty('--fit', String(fit));
+  }
+  main.classList.toggle('can-scroll', main.scrollHeight > main.clientHeight);
 }
 
 /**
@@ -265,6 +295,7 @@ async function takeTicket(guichet, motif) {
     showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
   } finally {
     resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+    fitToScreen();
   }
 }
 
@@ -323,6 +354,8 @@ function resetScreen() {
   resultBox.hidden = true;
   restartButton.hidden = true;
   showStatus('', false);
+  document.body.classList.remove('result-mode');
+  fitToScreen();
 }
 
 /**

@@ -1,5 +1,8 @@
-/* Écran de borne tactile : plein écran, sans défilement de la page, très gros boutons (doigt, pas souris),
-   fort contraste, lisible debout à un mètre. Le contenu seul défile si une réponse est longue. */
+/* Écran de borne tactile : plein écran, très gros boutons (doigt, pas souris), fort contraste,
+   lisible debout à un mètre. Tout doit tenir à l'écran, sans défilement, quelle que soit sa taille :
+   1. toutes les tailles sont en rem, et la taille de base (règle "html" ci-dessous) suit l'écran ;
+   2. une réponse remplace le formulaire au lieu de s'empiler dessous (classe "result-mode") ;
+   3. si un contenu long dépasse encore, app.js réduit tout d'un cran (variable --fit). */
 
 :root {
   --blue: #0b4f8a;
@@ -17,10 +20,20 @@
 
 * { box-sizing: border-box; }
 
+/* Taille de base de toute l'interface. L'écran d'accueil fait environ 55 rem de haut :
+   1,75 % de la hauteur (dvh) le fait tenir sur n'importe quelle hauteur, et 1,45 % de la largeur (vw)
+   évite un texte trop grand sur un écran étroit. Bornes : jamais illisible, jamais démesuré.
+   --fit (1 par défaut) est le dernier réglage, posé par app.js quand un contenu long dépasse. */
+html {
+  font-size: calc(clamp(9px, min(1.75dvh, 1.45vw), 24px) * var(--fit, 1));
+}
+
 html, body { height: 100%; }
 
 body {
   margin: 0;
+  height: 100dvh; /* "dvh" : hauteur réellement visible, même avec une barre de navigateur */
+  overflow: hidden;
   display: flex; flex-direction: column;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 1.6rem;
@@ -47,12 +60,21 @@ textarea { user-select: text; }
   padding: 0.75rem 1.5rem; font-size: 1.05rem; border-top: 2px solid #c9d3de;
 }
 
-/* Zone centrale : prend toute la place restante et défile seule. */
+/* Zone centrale : prend toute la place entre l'en-tête et la mention IA, contenu centré verticalement.
+   Pas de défilement : app.js réduit les tailles si le contenu dépasse (voir fitToScreen). */
 main {
-  flex: 1; overflow-y: auto;
+  flex: 1; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: safe center;
   width: 100%; max-width: 70rem; margin: 0 auto;
   padding: 1.5rem 1.5rem 2rem;
 }
+/* Cas extrême (contenu très long sur un très petit écran, même au plus petit réglage) :
+   mieux vaut laisser défiler que couper du texte. */
+main.can-scroll { overflow-y: auto; justify-content: flex-start; }
+
+/* Pendant qu'une réponse est affichée, le formulaire laisse toute la place à la réponse.
+   "Nouvelle demande" le fait réapparaître. */
+body.result-mode .ask { display: none; }
 
 h1 { font-size: 2.6rem; line-height: 1.2; text-align: center; margin: 0.5rem 0 1.5rem; }
 
@@ -90,7 +112,12 @@ button { font: inherit; }
 #send { justify-self: end; }
 button:disabled { opacity: 0.5; cursor: wait; }
 
-.privacy { font-size: 1.1rem; color: var(--muted); margin: 1rem 0 0; text-align: center; }
+/* Fond blanc : sur un écran bas, cette ligne tombe sur le dessin de la ville et deviendrait illisible. */
+.privacy {
+  font-size: 1.1rem; color: var(--muted); text-align: center;
+  margin: 1rem auto 0; padding: 0.4rem 1rem; width: fit-content;
+  background: rgb(255 255 255 / 0.9); border-radius: 0.75rem;
+}
 
 #status { min-height: 1.5em; text-align: center; font-weight: 700; font-size: 1.6rem; }
 #status.error { color: var(--error); }
@@ -137,14 +164,3 @@ button:disabled { opacity: 0.5; cursor: wait; }
 
 .restart { display: block; margin: 2rem auto 0; }
 .restart[hidden] { display: none; }
-
-/* Écran plus petit (test sur un ordinateur ou un téléphone) : tailles réduites. */
-@media (max-width: 48rem) {
-  body { font-size: 1.2rem; }
-  .brand { font-size: 1.8rem; }
-  h1 { font-size: 1.8rem; }
-  .mic { min-height: 6rem; font-size: 1.5rem; }
-  .mic-icon { font-size: 2.2rem; }
-  .answer { font-size: 1.5rem; }
-  .ticket-number { font-size: 4.5rem; }
-}
