@@ -1,5 +1,6 @@
-# Services Docker du projet : l'API de la borne et la base vectorielle Chroma.
+# Services Docker du projet : l'API de la borne, la base vectorielle Chroma, et l'indexation des fiches.
 # Tout lancer : docker compose up -d --build   puis ouvrir http://localhost:3000
+# Ordre de démarrage : Chroma prêt -> indexation terminée -> API.
 # Seulement Chroma (développement avec npm start) : docker compose up -d chroma
 
 services:
@@ -17,8 +18,24 @@ services:
       # Les logs (coûts, alertes) restent visibles dans le dossier logs/ du projet.
       - ./logs:/app/logs
     depends_on:
-      - chroma
+      # L'API ne démarre qu'une fois l'indexation réussie : sans index, elle enverrait tout à l'accueil.
+      # Si l'indexation échoue, l'API ne démarre pas du tout : la panne se voit tout de suite.
+      ingest:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  # Indexation des fiches dans Chroma, à chaque "docker compose up", puis le conteneur s'arrête.
+  # Pourquoi à chaque fois : les fiches sont copiées dans l'image, l'index correspond donc toujours
+  # aux fiches de l'image, même après une modification suivie d'un --build. Coût : quelques secondes.
+  ingest:
+    build: .
+    command: ["node", "src/rag/ingest.js"]
+    # Pas de env_file : l'indexation n'appelle pas Claude, elle n'a donc pas besoin de la clé API.
+    environment:
+      CHROMA_URL: http://chroma:8000
+    depends_on:
+      chroma:
+        condition: service_healthy
 
   chroma:
     # Version fixée : "latest" pourrait changer d'un jour à l'autre et casser
@@ -27,9 +44,15 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      # Volume nommé : l'index survit à l'arrêt et à la suppression du conteneur,
-      # pas besoin de relancer l'indexation à chaque démarrage.
+      # Volume nommé : l'index survit à l'arrêt et à la suppression du conteneur.
       - chroma-data:/data
+    # "Prêt" = le port 8000 accepte les connexions. L'image n'a ni curl ni wget :
+    # bash ouvre lui-même une connexion vers le port (/dev/tcp est une fonction de bash).
+    healthcheck:
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/localhost/8000"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
 
 volumes:
   chroma-data:

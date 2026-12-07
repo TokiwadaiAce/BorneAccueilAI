@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { AgentResultSchema, AssignedTicketSchema } from './schemas.js';
+import { AgentResultSchema, AssignedTicketSchema, FaqSearchResultSchema } from './schemas.js';
 import { maskAndListPersonalData } from './pii.js';
 import { buildAgentSystemPrompt, wrapCitizenRequest } from './prompt.js';
 import { loadServices } from './data.js';
 import { anthropic, parseResponse, MODEL } from './llm.js';
 import { calculateCost } from './cost.js';
 import { collectAlerts } from './alerts.js';
+import { extractRequiredDocuments } from './rag/chunks.js';
 
 // Au-delà, on arrête : un agent qui tourne en boucle coûte de l'argent pour rien.
 // Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre).
@@ -111,7 +112,7 @@ async function runTool(mcp, toolUse) {
 
 /**
  * Traite une demande citoyenne avec l'agent.
- * Renvoie la même forme que processRequest (pipeline.js). Pas de ticket ici : il est délivré
+ * Renvoie la classification, la réponse, la source, les alertes et les mesures (tokens, coût). Pas de ticket ici : il est délivré
  * ensuite par requestTicket, si le citoyen confirme avoir ses documents.
  * @param {string} demande - texte brut, déjà validé par DemandeSchema
  */
@@ -124,8 +125,11 @@ export async function runAgent(demande) {
   /** @type {any[]} */
   const messages = [{ role: 'user', content: wrapCitizenRequest(masked) }];
   const usage = { input_tokens: 0, output_tokens: 0 };
-  /** URL des fiches renvoyées par search_faq : les seules sources que Claude a le droit de citer. */
-  const seenUrls = new Set();
+  /**
+   * Fiches renvoyées par search_faq, rangées par URL : les seules sources que Claude a le droit de citer.
+   * @type {Map<string, import('./schemas.js').FoundSheet>}
+   */
+  const seenSheets = new Map();
   /** @type {import('zod').infer<typeof AgentResultSchema> | null} */
   let result = null;
   let turns = 0;
@@ -157,8 +161,12 @@ export async function runAgent(demande) {
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       const output = await runTool(mcp, block);
-      if (!output.isError) {
-        rememberSheetUrls(block.name, output.text, seenUrls);
+      if (output.isError) {
+        // Claude reçoit l'erreur et renvoie vers l'accueil ; sans cette ligne, la panne
+        // (ex : index Chroma absent) ne serait visible nulle part côté serveur.
+        console.error(`Outil ${block.name} en erreur :`, output.text);
+      } else {
+        rememberSheets(block.name, output.text, seenSheets);
       }
       toolResults.push({
         type: 'tool_result',
@@ -171,7 +179,7 @@ export async function runAgent(demande) {
   }
 
   return {
-    ...finalizeResult(result, seenUrls),
+    ...finalizeResult(result, seenSheets),
     // Calculées sur la réponse BRUTE de Claude : si finalizeResult la remplace par le repli,
     // un signalement de manipulation ne doit pas disparaître pour autant.
     alerts: collectAlerts({ request: demande, maskedTypes, classification: result?.classification ?? null }),
@@ -188,38 +196,43 @@ export async function runAgent(demande) {
 }
 
 /**
- * Retient les URL des fiches renvoyées par search_faq : les seules que Claude a le droit de citer.
+ * Retient les fiches renvoyées par search_faq : les seules que Claude a le droit de citer.
  * @param {string} toolName
  * @param {string} outputText - JSON renvoyé par l'outil
- * @param {Set<string>} seenUrls - complété avec les URL des fiches trouvées
+ * @param {Map<string, import('./schemas.js').FoundSheet>} seenSheets - complété avec les fiches trouvées
  */
-function rememberSheetUrls(toolName, outputText, seenUrls) {
+function rememberSheets(toolName, outputText, seenSheets) {
   if (toolName !== 'search_faq') return;
-  for (const sheet of JSON.parse(outputText)) seenUrls.add(sheet.url);
+  // Ce que renvoie l'outil entre dans le programme : validé par Zod comme le reste.
+  for (const sheet of FaqSearchResultSchema.parse(JSON.parse(outputText))) seenSheets.set(sheet.url, sheet);
 }
 
 /**
  * Contrôle la réponse de l'agent avec nos propres règles : on ne fait pas confiance à Claude
- * pour la source. Toute incohérence renvoie vers l'accueil humain.
+ * pour la source ni pour les documents. Toute incohérence renvoie vers l'accueil humain.
  * @param {import('zod').infer<typeof AgentResultSchema> | null} result - null si Claude n'a rien donné de valide
- * @param {Set<string>} seenUrls - URL des fiches renvoyées par search_faq
+ * @param {Map<string, import('./schemas.js').FoundSheet>} seenSheets - fiches renvoyées par search_faq, par URL
  */
-export function finalizeResult(result, seenUrls) {
+export function finalizeResult(result, seenSheets) {
   const fallback = { classification: FALLBACK_CLASSIFICATION, reponse: null, source: null };
   if (!result) return fallback;
 
   const { classification } = result;
-  // Une source inventée ne passe pas : on ne garde que les URL réellement reçues d'un outil.
-  const source = result.source && seenUrls.has(result.source) ? result.source : null;
+  // Une source inventée ne passe pas : on ne garde que les fiches réellement reçues d'un outil.
+  const sheet = result.source ? seenSheets.get(result.source) : undefined;
+  const source = sheet ? sheet.url : null;
 
   // Une réponse à une question simple doit citer sa source, c'est le principe du RAG.
   if (classification.issue === 'resolu') {
     return result.reponse && source ? { classification, reponse: result.reponse, source } : fallback;
   }
-  // Une démarche doit venir d'une fiche réellement trouvée : c'est la preuve que la liste
-  // de documents montrée au citoyen n'est pas inventée.
   if (classification.issue === 'guichet') {
-    return source ? { classification, reponse: null, source } : fallback;
+    // La fiche citée doit dépendre du guichet choisi : sinon le ticket partirait au mauvais guichet.
+    if (!sheet || sheet.guichet !== classification.guichet) return fallback;
+    // Les documents sont relus dans la fiche par le code, sans IA : la liste montrée au citoyen
+    // ne vient jamais de Claude, qui pourrait en oublier ou en ajouter un.
+    const documents = extractRequiredDocuments(sheet.contenu);
+    return { classification: { ...classification, documents }, reponse: null, source };
   }
   // "accueil" et "hors_sujet" : l'écran affiche un message fixe, sans réponse ni source.
   return { classification, reponse: null, source: null };

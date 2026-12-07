@@ -3,7 +3,7 @@
 // À relancer après chaque modification d'une fiche dans data/faq/.
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildChunks } from './chunks.js';
-import { COLLECTION_NAME, createChromaClient, getFaqCollection } from './chroma.js';
+import { COLLECTION_NAME, createChromaClient, createFaqCollection } from './chroma.js';
 
 const FAQ_DIR = new URL('../../data/faq/', import.meta.url);
 
@@ -26,7 +26,7 @@ try {
 } catch {
   // La collection n'existait pas encore (premier lancement) : rien à supprimer.
 }
-const collection = await getFaqCollection(client);
+const collection = await createFaqCollection(client);
 
 console.log(`Indexation de ${chunks.length} passages (calcul des embeddings en local)…`);
 await collection.add({

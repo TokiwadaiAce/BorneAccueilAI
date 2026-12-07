@@ -41,6 +41,6 @@ flowchart LR
 
 - **Compréhension :** un LLM appelé via API (Anthropic, OpenAI ou Mistral), avec des réponses structurées en JSON et validées par Zod
 - **Connaissance :** un RAG sur vos fiches démarches, indexées dans une base vectorielle Chroma, avec citation des sources
-- **Actions :** un serveur MCP qui expose trois outils à l'agent (recherche FAQ, état des files, attribution de guichet)
-- **Voix :** reconnaissance et synthèse vocales avec la Web Speech API
+- **Actions :** un serveur MCP qui expose trois outils (recherche FAQ, état des files, attribution de guichet) ; l'agent utilise les deux premiers, le ticket est délivré par le code après confirmation du citoyen
+- **Voix :** reconnaissance vocale avec la Web Speech API, synthèse vocale locale avec Piper
 - **Plateforme et sécurité :** API Node.js et Express dans un conteneur Docker, suivi des coûts par échange, masquage des données personnelles et protection contre la prompt injection

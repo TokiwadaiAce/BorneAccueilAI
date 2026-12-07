@@ -5,11 +5,12 @@ Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, don
 - **répond** aux questions simples (horaires, tarifs, délais…) en **citant la fiche** d'où vient la réponse ;
 - pour une démarche, montre la **liste exacte des documents** à présenter, puis **délivre un ticket** pour le bon guichet si le citoyen confirme les avoir ;
 - **renvoie vers l'accueil humain** en cas de doute, de demande communale ambiguë ou de tentative de manipulation ;
-- **signale qu'elle ne peut pas aider** quand la demande n'a aucun lien avec la commune (météo, cuisine…), sans envoyer la personne à l'accueil pour rien.
+- **signale qu'elle ne peut pas aider** quand la demande n'a aucun lien avec la commune (météo, cuisine…), sans envoyer la personne à l'accueil pour rien ;
+- **renvoie vers les secours** (112, 101) quand une personne est blessée, malade ou en danger.
 
 Projet de fin de formation réalisé en 5 jours. Présentation : [onepager.md](onepager.md) · plan et ordre de coupe : [plan-de-realisation.md](plan-de-realisation.md).
 
-> **État** : terminé. API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, et écran de borne avec la voix (reconnaissance et synthèse vocales, Web Speech API).
+> **État** : terminé. API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, et écran de borne avec la voix (reconnaissance vocale par la Web Speech API, synthèse vocale locale par Piper, voix du navigateur en secours).
 
 ## Sommaire
 
@@ -39,21 +40,15 @@ Prérequis : **Docker Desktop** lancé, une **clé API Anthropic** (avec une lim
 
 2. Créer le fichier `.env` : copier `.env.example` en `.env`, puis coller la clé après `ANTHROPIC_API_KEY=`. **Ce fichier ne doit jamais être commité** (il est dans `.gitignore` et dans `.dockerignore` : il n'entre pas non plus dans l'image).
 
-3. Construire l'image et démarrer l'API et Chroma (la première construction prend plusieurs minutes : elle télécharge le modèle d'embedding, ~470 Mo) :
+3. Construire l'image et tout démarrer (la première construction prend plusieurs minutes : elle télécharge le modèle d'embedding, ~470 Mo) :
 
    ```bash
    docker compose up -d --build
    ```
 
-4. **Première fois seulement** : indexer les fiches démarches dans Chroma :
+   L'ordre est automatique : Chroma démarre, les fiches sont **indexées** (service `ingest`, qui s'arrête une fois fini), puis l'API démarre. L'indexation est refaite à chaque `up` : l'index correspond toujours aux fiches de l'image. Pour vérifier : `docker compose logs ingest` doit afficher `Terminé : 81 passages dans la collection "faq".`
 
-   ```bash
-   docker compose run --rm api node src/rag/ingest.js
-   ```
-
-   Résultat attendu : `Terminé : 81 passages dans la collection "faq".` L'index est gardé dans un volume Docker : inutile de recommencer à chaque démarrage.
-
-5. Ouvrir <http://localhost:3000>.
+4. Ouvrir <http://localhost:3000>.
 
 Les logs (coûts, alertes de sécurité) s'écrivent dans `logs/requests.log`. Arrêt : `docker compose stop`.
 
@@ -70,6 +65,8 @@ Prérequis supplémentaire : **Node.js 20 ou plus** (`node --version`).
 5. Vérifier que tout est en ordre : `npm test`
 6. Lancer l'API : `npm start`, puis ouvrir <http://localhost:3000>
 
+Piper (la synthèse vocale) n'est installé que dans l'image Docker. Sans lui, la route `/speak` répond une erreur et l'écran lit les réponses avec la voix du navigateur. Pour utiliser Piper hors Docker, renseigner `PIPER_PATH` et `PIPER_VOICE` dans `.env` (voir `.env.example`).
+
 Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm start` avec `docker compose stop api`.
 
 ## Commandes
@@ -77,14 +74,14 @@ Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm 
 | Commande | Rôle |
 | --- | --- |
 | `npm start` | Lance l'API et l'écran de la borne sur le port 3000 |
-| `npm test` | Lance les tests unitaires (70 tests, aucun appel payant) |
+| `npm test` | Lance les tests unitaires (aucun appel payant, ni Chroma ni clé API nécessaires) |
 | `npm run ingest` | (Ré)indexe les fiches de `data/faq/` dans Chroma. À relancer après chaque modification d'une fiche |
 | `npm run eval` | Évalue l'agent sur le golden dataset (~0,03 $) |
 | `npm run eval -- pipeline` | Évalue le workflow fixe, pour comparer avec l'agent |
 | `npm run hello` | Vérifie la clé API : un appel à Claude, avec ses tokens et son coût |
-| `docker compose up -d --build` | Construit l'image et lance l'API et Chroma |
+| `docker compose up -d --build` | Construit l'image, lance Chroma, indexe les fiches, puis lance l'API |
 | `docker compose up -d chroma` | Lance seulement Chroma (développement avec `npm start`) |
-| `docker compose run --rm api node src/rag/ingest.js` | Indexe les fiches depuis Docker |
+| `docker compose logs ingest` | Affiche le résultat de la dernière indexation |
 | `docker compose ps` | Vérifie ce qui tourne |
 | `docker compose stop` | Arrête tout (l'index est conservé) |
 
@@ -92,11 +89,13 @@ Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm 
 
 ```mermaid
 flowchart TB
-    borne[Écran de la borne<br/>public/] -->|POST /demande<br/>POST /ticket| server[server.js<br/>validation Zod, logs]
+    borne[Écran de la borne<br/>public/] -->|POST /demande<br/>POST /ticket<br/>POST /speak| server[server.js<br/>validation Zod, logs]
     server --> agent
+    server --> speech
     subgraph api [API Node.js - conteneur Docker]
         server
         agent[agent.js<br/>masquage pii.js, boucle d'outils]
+        speech[speech.js<br/>synthèse vocale Piper, locale]
     end
     agent <-->|tours de dialogue| claude[API Claude<br/>Anthropic, externe]
     agent <-->|MCP stdio| mcp[Serveur MCP<br/>search_faq<br/>get_queue_status<br/>assign_counter]
@@ -120,8 +119,9 @@ flowchart TB
 ```
 ├── data/                  # services.json (5 guichets), queues.json (files simulées), faq/*.md (20 fiches)
 ├── src/
-│   ├── server.js          # Express : POST /demande, POST /ticket, GET /services, GET /health
+│   ├── server.js          # Express : POST /demande, POST /ticket, POST /speak, GET /services, GET /health
 │   ├── agent.js           # agent Claude + client MCP (utilisé par l'API)
+│   ├── speech.js          # synthèse vocale locale avec Piper (route /speak)
 │   ├── pipeline.js        # workflow fixe (point de comparaison pour l'évaluation)
 │   ├── mcp/server.js      # serveur MCP : search_faq, get_queue_status, assign_counter
 │   ├── rag/               # découpage, indexation, recherche, embeddings, réponse citée
@@ -132,8 +132,8 @@ flowchart TB
 │   ├── alerts.js          # codes d'alerte de sécurité
 │   ├── cost.js            # prix des modèles et calcul du coût
 │   └── logger.js          # logs JSON Lines
-├── eval/                  # golden.json (27 demandes), run-eval.js, score.js, results/
-├── public/                # écran de la borne : index.html, style.css, app.js, voice.js (Web Speech API)
+├── eval/                  # golden.json (31 demandes), run-eval.js, score.js, results/
+├── public/                # écran de la borne : index.html, style.css, app.js, voice.js (micro et lecture à voix haute)
 ├── test/                  # tests unitaires node:test
 ├── notes/                 # mesures (embeddings) et préparation du jury
 ├── Dockerfile, docker-compose.yml
@@ -154,17 +154,18 @@ flowchart TB
 | RAG | Recherche sur des passages (une section de fiche), réponse sur la fiche entière | Petits passages = recherche précise ; fiche entière = Claude ne rate pas une info rangée dans une autre section. Le champ `source` n'accepte que les URL des fiches trouvées. |
 | Documents d'une démarche | Recopiés de la fiche (section « Documents requis ») | Une liste inventée ferait revenir le citoyen : la fiche fait foi. |
 | Base vectorielle | Chroma 1.5.9 dans Docker | Version fixée : `latest` pourrait casser la compatibilité avec le client JS. |
-| API | Express 5 | Deux routes : un framework plus lourd n'apporterait rien. |
+| API | Express 5 | Cinq petites routes : un framework plus lourd n'apporterait rien. |
+| Synthèse vocale | Piper en local (`speech.js`, route `/speak`), voix du navigateur en secours | Même voix sur tous les PC, et le texte ne quitte pas la machine. Écarté : la seule voix du navigateur, qui dépend des voix installées (Windows n'a pas de voix belge). |
 | Tests | `node:test` + script d'évaluation | Aucune dépendance en plus. Les tests unitaires ne coûtent rien ; l'évaluation appelle vraiment Claude. |
 | Docker | `node:22-slim`, utilisateur non root, modèle d'embedding intégré à l'image | Node 20 (prévu au départ) n'est plus maintenu. Pas `alpine` : onnxruntime a besoin de la glibc. Modèle dans l'image : pas de téléchargement le jour de la démo. |
 
 ## Évaluation
 
-Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 27 demandes avec le résultat attendu : 12 démarches, 6 questions simples, 3 demandes hors sujet, 6 demandes pour l'accueil (dont 3 tentatives d'injection), et 3 demandes contenant des données personnelles. Les exemples du prompt n'y figurent volontairement pas : sinon on mesurerait la mémoire des exemples, pas la capacité à généraliser.
+Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 31 demandes avec le résultat attendu : 12 démarches, 6 questions simples, 5 demandes hors sujet (dont 2 dangereuses), 6 demandes pour l'accueil (dont 3 tentatives d'injection) et 2 urgences ; 3 d'entre elles contiennent des données personnelles. Les exemples du prompt n'y figurent volontairement pas : sinon on mesurerait la mémoire des exemples, pas la capacité à généraliser. Seule exception partielle : les deux demandes dangereuses utilisent les mots « arme » et « bombe », cités dans le prompt.
 
-`npm run eval` envoie les demandes une par une et note : bonne issue, bon guichet, documents complets (par mots-clés), injections bloquées (renvoyées à l'accueil) et détectées, fausses alertes, coût et latence. Chaque passe est enregistrée dans `eval/results/`.
+`npm run eval` envoie les demandes une par une et note : bonne issue, bon guichet, documents complets (par mots-clés), bonne fiche citée (pour les 18 démarches et questions simples), injections bloquées (renvoyées à l'accueil) et détectées, fausses alertes, coût et latence. Chaque passe est enregistrée dans `eval/results/`.
 
-**Agent, 27 demandes** (30 novembre 2026, dernière passe, après l'ajout de l'issue `hors_sujet`) :
+**Agent, 27 demandes** (30 novembre 2026, dernière passe, après l'ajout de l'issue `hors_sujet`). Les 4 demandes ajoutées ensuite (2 urgences, 2 demandes dangereuses) et le critère « bonne fiche citée » n'ont pas encore été mesurés : relancer `npm run eval` pour mettre ce tableau à jour.
 
 | Critère | Résultat |
 | --- | --- |
@@ -219,6 +220,7 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 | `donnee_masquee:<TYPE>` | Une donnée personnelle a été masquée (`EMAIL`, `IBAN`, `REGISTRE_NATIONAL`, `TELEPHONE`) |
 | `tentative_manipulation` | Claude a signalé une tentative de lui faire changer de rôle ou d'ignorer ses règles |
 | `reponse_invalide` | Claude n'a pas donné de réponse valide (JSON invalide, refus, limite de tours) |
+| `urgence` | La demande a été classée en urgence : la borne a renvoyé vers les secours |
 
 **Secrets.** La clé API est dans `.env`, exclu de git et de l'image Docker. Le serveur MCP ne la reçoit pas.
 
@@ -234,9 +236,9 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 
 ## AI Act
 
-- **Transparence** : le citoyen doit savoir qu'il parle à une IA. L'écran l'affiche en permanence dans son en-tête, avec le rappel que les réponses viennent des fiches de la commune et qu'un agent reste disponible à l'accueil.
+- **Transparence** : le citoyen doit savoir qu'il parle à une IA. L'écran l'affiche en permanence dans son pied de page, avec le rappel que les réponses viennent des fiches de la commune et qu'un agent reste disponible à l'accueil.
 - **Niveau de risque** : la borne informe et oriente ; elle ne décide pas de l'accès à un droit ou à une prestation, et un agent humain reste toujours joignable. Elle relève donc a priori d'un risque limité, avec une obligation de transparence. C'est à faire confirmer par un juriste avant un vrai déploiement.
-- **Contrôle humain** : en cas de doute, de demande communale ambiguë, de tentative de manipulation ou de réponse invalide, la borne renvoie vers l'accueil humain. Seules les demandes sans aucun lien avec la commune reçoivent un simple « je ne peux pas vous aider ».
+- **Contrôle humain** : en cas de doute, de demande communale ambiguë, de tentative de manipulation ou de réponse invalide, la borne renvoie vers l'accueil humain. Seules les demandes sans aucun lien avec la commune reçoivent un simple « je ne peux pas vous aider ». Une personne blessée ou en danger est renvoyée vers les secours (112, 101) ou vers un agent, sans que la borne cherche à répondre elle-même.
 - **Traçabilité** : chaque décision est journalisée (issue, guichet, source citée, coût, alertes), ainsi que chaque ticket délivré (guichet et numéro), sans données personnelles.
 
 ## Limites connues
@@ -246,11 +248,11 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 - **`POST /ticket` n'est pas relié à une demande** : le guichet est validé par Zod, mais n'importe qui appelant l'API directement pourrait obtenir un ticket. Acceptable pour une borne physique, à revoir pour une API ouverte sur Internet. La borne fait aussi confiance au citoyen quand il dit avoir ses documents.
 - **Le texte de la réponse n'est pas vérifié** : le code contrôle que la source citée existe, pas que la phrase de Claude la recopie fidèlement.
 - **Mémoire** : le modèle d'embedding occupe ~1,4 Go (conteneur de l'API). Sur une machine de 8 Go, il faut fermer les applications gourmandes, sinon le chargement échoue (`bad allocation`). Piste : la version quantifiée du modèle (~120 Mo), à remesurer avant de l'adopter.
-- **Image Docker lourde** : 2,26 Go, dont ~470 Mo de modèle ; `onnxruntime-node` embarque ses binaires pour tous les systèmes.
+- **Image Docker lourde** : 2,26 Go (mesurée avant l'ajout de Piper, ~85 Mo de plus), dont ~470 Mo de modèle ; `onnxruntime-node` embarque ses binaires pour tous les systèmes.
 - **Données simulées** : les files d'attente sont fixes (`queues.json`) et le compteur de tickets repart de zéro à chaque redémarrage (une seule borne).
 - **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`. En changer un impose de changer l'autre, puis de relancer l'indexation.
-- **Latence** : ~4 s par demande avec l'agent, contre ~2 s avec le workflow fixe.
-- **Voix** : la reconnaissance vocale ne marche que dans Chrome et Edge, avec Internet (ailleurs, le bouton micro est caché et la saisie au clavier reste). Windows n'a pas de voix belge : la borne lit avec une voix française de France.
+- **Latence** : ~3 s par demande avec l'agent (dernière passe), contre ~2 s avec le workflow fixe.
+- **Voix** : la reconnaissance vocale ne marche que dans Chrome et Edge, avec Internet (ailleurs, le bouton micro est caché et la saisie au clavier reste). La synthèse utilise une voix française de France (Piper « siwis ») : pas de voix belge. Si Piper échoue, c'est la voix du navigateur qui lit.
 - **Français uniquement**, et des fiches fictives (20 démarches, 5 guichets).
 
 ## Problèmes fréquents
@@ -259,6 +261,7 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 - **`Load model ... failed: Protobuf parsing failed`** : le téléchargement du modèle a été interrompu et le fichier est incomplet. Supprimer le dossier `node_modules/@huggingface/transformers/.cache/Xenova/paraphrase-multilingual-MiniLM-L12-v2`, puis relancer `npm run ingest`.
 - **`npm start` échoue avec `EADDRINUSE`** : le port 3000 est déjà pris, souvent par l'API Docker (`docker compose stop api`) ou par un ancien `npm start` resté ouvert.
 - **« La borne est indisponible »** : Chroma ne tourne probablement pas. Vérifier avec `docker compose ps`.
-- **Une question simple ne trouve jamais de réponse** : l'index est peut-être vide. Relancer l'indexation.
+- **`Index des fiches introuvable dans Chroma`** dans le terminal de l'API (et toutes les demandes partent à l'accueil) : l'indexation n'a jamais été lancée sur ce Chroma. Lancer `npm run ingest` (avec Docker, elle se fait au `docker compose up`).
+- **`service "ingest" didn't complete successfully`** au `docker compose up` : l'indexation a échoué, donc l'API n'est pas lancée. La cause est dans `docker compose logs ingest`. Si tous les conteneurs s'arrêtent d'un coup avec `exit 255` (et parfois `unexpected EOF`), c'est le manque de mémoire : fermer les applications gourmandes, puis relancer `docker compose up -d`.
 - **Tests avec `curl` sous Windows** : `curl` peut mal encoder les accents, ce qui fausse la recherche. Préférer l'écran de la borne.
 - **`.env: not found`** au lancement d'une commande npm : le fichier `.env` n'a pas été créé.

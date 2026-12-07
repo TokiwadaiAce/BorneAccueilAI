@@ -14,7 +14,7 @@
 
   <main>
     <section class="ask">
-      <h1>Bonjour, que puis-je faire pour vous ?</h1>
+      <h1>Bonjour, que puis-je faire pour vous&nbsp;?</h1>
 
       <!-- Caché par défaut : voice.js ne l'affiche que si le navigateur sait reconnaître la voix. -->
       <button id="mic" class="mic" type="button" hidden>
@@ -23,13 +23,13 @@
       </button>
 
       <form id="form">
-        <label for="demande">Ou écrivez votre demande :</label>
+        <label for="demande">Ou écrivez votre demande&nbsp;:</label>
         <textarea id="demande" rows="2" maxlength="500" required
-          placeholder="Ex : Je viens d'emménager dans la commune"></textarea>
+          placeholder="Ex&nbsp;: Je viens d'emménager dans la commune"></textarea>
         <button id="send" type="submit">Envoyer</button>
       </form>
 
-      <p class="privacy">Ne communiquez pas de données personnelles (numéro national, compte bancaire, téléphone, email) : la borne n'en a pas besoin.</p>
+      <p class="privacy">Ne communiquez pas de données personnelles (numéro national, compte bancaire, téléphone, email)&nbsp;: la borne n'en a pas besoin.</p>
     </section>
 
     <p id="status" aria-live="polite"></p>
@@ -50,7 +50,7 @@
   <template id="tpl-resolu">
     <article class="card card-answer">
       <p class="answer"></p>
-      <p class="source">Source : <span></span></p>
+      <p class="source">Source&nbsp;: <span></span></p>
     </article>
   </template>
 
@@ -58,9 +58,9 @@
   <template id="tpl-documents">
     <article class="card card-documents">
       <p class="counter"></p>
-      <p class="intro">Dans le cadre de la démarche, vous aurez besoin des documents suivants :</p>
+      <p class="intro">Dans le cadre de la démarche, vous aurez besoin des documents suivants&nbsp;:</p>
       <ul class="documents"></ul>
-      <p class="source">Détails : <span></span></p>
+      <p class="source">Détails&nbsp;: <span></span></p>
       <div class="choices">
         <button class="take-ticket" type="button">J'ai les documents, prendre mon ticket</button>
         <button class="back-home" type="button">Retour à l'accueil</button>
@@ -82,7 +82,7 @@
   <template id="tpl-hors-sujet">
     <article class="card card-off-topic">
       <p class="desk-title">Je ne peux pas vous aider pour cette demande</p>
-      <p>Je suis la borne de l'hôtel de ville : je réponds uniquement aux questions sur les démarches
+      <p>Je suis la borne de l'hôtel de ville&nbsp;: je réponds uniquement aux questions sur les démarches
         de la commune (carte d'identité, déménagement, mariage, urbanisme, taxes…).</p>
     </article>
   </template>

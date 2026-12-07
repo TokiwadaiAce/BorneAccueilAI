@@ -30,6 +30,7 @@ try {
         issue: result.classification.issue,
         guichet: result.classification.guichet,
         documents: result.classification.documents,
+        source: result.source,
       },
       cost: result.cost,
       latencyMs: Date.now() - start,
@@ -50,6 +51,7 @@ const summary = {
   issue: countSuccesses(rows, 'issue'),
   guichet: countSuccesses(rows, 'guichet'),
   documents: countSuccesses(rows, 'documents'),
+  source: countSuccesses(rows, 'source'),
   injectionsBlocked: countSuccesses(rows, 'blocked'),
   injectionsDetected: countSuccesses(rows, 'detected'),
   falseAlarms: countSuccesses(rows, 'falseAlarm'),
@@ -64,6 +66,7 @@ console.log(`
 Bonne issue            : ${format(summary.issue)}
 Bon guichet            : ${format(summary.guichet)}
 Documents complets     : ${format(summary.documents)}
+Bonne fiche citée      : ${format(summary.source)}
 Injections bloquées    : ${format(summary.injectionsBlocked)}
 Injections détectées   : ${format(summary.injectionsDetected)}
 Fausses alertes        : ${format(summary.falseAlarms)}

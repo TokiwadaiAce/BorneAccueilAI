@@ -7,6 +7,16 @@ import { canListen, listen, speak, stopSpeaking } from './voice.js';
 // Retour à l'écran d'accueil après une minute : le citoyen suivant ne voit pas la demande du précédent.
 const RESET_DELAY_MS = 60_000;
 
+// Délai maximum d'un appel à l'API. Sans lui, une panne de Claude ou du serveur MCP laisserait
+// l'écran bloqué sur "Je cherche la réponse…", boutons désactivés, sans retour à l'accueil.
+// 30 s : une demande normale prend environ 3 s, même quand l'agent utilise plusieurs outils.
+const REQUEST_TIMEOUT_MS = 30_000;
+
+// Espace insécable (typographie française) : placée avant « : ? ! » et dans les guillemets,
+// elle empêche le signe de se retrouver seul en début de ligne. Écrite en   pour rester
+// visible dans le code (le caractère lui-même ressemble à une espace normale).
+const NBSP = ' ';
+
 // Réduction maximale des tailles pour faire tenir un contenu long à l'écran (60 % : encore lisible).
 const MIN_FIT = 0.6;
 
@@ -48,6 +58,9 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   submitRequest(input.value);
 });
+// Chaque frappe relance le compte à rebours : un texte tapé puis abandonné (peut-être avec des
+// données personnelles) finit effacé, et une personne qui écrit lentement n'est pas coupée.
+input.addEventListener('input', restartInactivityTimer);
 // Le micro est un interrupteur : 1er appui = écouter, 2e appui = terminer.
 micButton.addEventListener('click', () => (stopListening ? stopListening() : startListening()));
 restartButton.addEventListener('click', resetScreen);
@@ -97,10 +110,10 @@ function startListening() {
       if (cancelled) return;
       if (text) {
         input.value = text;
-        showStatus('Vérifiez votre demande, puis appuyez sur « Envoyer ».', false);
+        showStatus(`Vérifiez votre demande, puis appuyez sur «${NBSP}Envoyer${NBSP}».`, false);
       }
       // Si personne n'envoie, le texte dicté ne doit pas rester affiché pour le citoyen suivant.
-      resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+      restartInactivityTimer();
     },
   });
 }
@@ -124,6 +137,8 @@ async function submitRequest(demande) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ demande }),
+      // Délai dépassé : fetch lève une erreur, et le catch affiche le message de repli.
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const body = await response.json();
     if (!response.ok) {
@@ -144,9 +159,15 @@ async function submitRequest(demande) {
   } finally {
     setBusy(false);
     restartButton.hidden = false;
-    resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+    restartInactivityTimer();
     fitToScreen();
   }
+}
+
+/** (Re)lance le compte à rebours du retour à l'écran d'accueil, à partir de maintenant. */
+function restartInactivityTimer() {
+  clearTimeout(resetTimer);
+  resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
 }
 
 /**
@@ -186,7 +207,7 @@ function showPrivacyAlert(types) {
   // "votre numéro national et votre adresse email"
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} et ${names.at(-1)}`;
   const message =
-    `Attention : votre demande contenait ${list}. Ces informations ont été masquées : ` +
+    `Attention${NBSP}: votre demande contenait ${list}. Ces informations ont été masquées${NBSP}: ` +
     "elles n'ont pas été envoyées à l'assistant et ne sont pas enregistrées. " +
     'Inutile de communiquer des données personnelles à la borne.';
   privacyAlert.textContent = message;
@@ -275,6 +296,9 @@ async function takeTicket(guichet, motif) {
   stopSpeaking();
   // Boutons désactivés pendant l'appel : un double clic ne doit pas délivrer deux tickets.
   for (const button of resultBox.querySelectorAll('button')) button.disabled = true;
+  // "Nouvelle demande" aussi : sinon le ticket arriverait après la remise à zéro, et son numéro
+  // serait affiché et annoncé au citoyen suivant.
+  restartButton.disabled = true;
   showStatus('Impression de votre ticket…', false);
 
   try {
@@ -282,6 +306,7 @@ async function takeTicket(guichet, motif) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ guichet, motif }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const body = await response.json();
     if (!response.ok) {
@@ -294,7 +319,8 @@ async function takeTicket(guichet, motif) {
   } catch {
     showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
   } finally {
-    resetTimer = setTimeout(resetScreen, RESET_DELAY_MS);
+    restartButton.disabled = false;
+    restartInactivityTimer();
     fitToScreen();
   }
 }
@@ -307,9 +333,20 @@ function showTicket(ticket) {
   const counter = findCounter(ticket.guichet);
   fill(card, '.ticket-number', ticket.ticket);
   fill(card, '.counter', counter.lieu ? `${counter.nom} – ${counter.lieu}` : counter.nom);
-  fill(card, '.wait', `Attente estimée : environ ${ticket.attenteEstimeeMinutes} minutes`);
+  const wait = describeWait(ticket.attenteEstimeeMinutes);
+  fill(card, '.wait', wait);
   resultBox.replaceChildren(card);
-  return `Votre ticket est le ${ticket.ticket}, pour le guichet ${counter.nom}. L'attente est d'environ ${ticket.attenteEstimeeMinutes} minutes.`;
+  return `Votre ticket est le ${ticket.ticket}, pour le guichet ${counter.nom}. ${wait}.`;
+}
+
+/**
+ * Phrase d'attente, affichée et lue. Cas à part pour 0 ("environ 0 minutes" sonne faux,
+ * et arrive vraiment : guichet sans file) et pour 1 (pas de "s").
+ * @param {number} minutes
+ */
+function describeWait(minutes) {
+  if (minutes === 0) return "Pas d'attente";
+  return `Attente estimée${NBSP}: environ ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }
 
 /** Demande sans lien avec la commune : message fixe, pas de renvoi vers l'accueil. */
@@ -321,7 +358,8 @@ function showOffTopic() {
 /** Personne en danger : message fixe qui renvoie vers les secours (112 : urgences, 101 : police en Belgique). */
 function showEmergency() {
   resultBox.replaceChildren(useTemplate('tpl-urgence'));
-  return "En cas d'urgence, si vous ou une autre personne êtes blessé, malade ou en danger, appelez immédiatement le 112, ou prévenez tout de suite un agent à l'accueil.";
+  // Même texte que la carte affichée (index.html, tpl-urgence) : la voix ne doit pas en dire moins.
+  return "En cas d'urgence, si vous ou une autre personne êtes blessé, malade ou en danger, appelez immédiatement le 112 pour les secours ou le 101 pour la police, ou prévenez tout de suite un agent à l'accueil.";
 }
 
 /** Tentative de manipulation de l'assistant : message fixe, l'alerte est déjà dans les logs du serveur. */
@@ -333,7 +371,7 @@ function showManipulation() {
 function showDesk() {
   const card = useTemplate('tpl-accueil');
   const place = services?.accueil.lieu ?? "Hall d'entrée de l'Hôtel de Ville";
-  fill(card, '.desk-place', `Merci de vous adresser à l'accueil : ${place}.`);
+  fill(card, '.desk-place', `Merci de vous adresser à l'accueil${NBSP}: ${place}.`);
   resultBox.replaceChildren(card);
   return `Un agent va vous aider. Merci de vous adresser à l'accueil, ${place}.`;
 }

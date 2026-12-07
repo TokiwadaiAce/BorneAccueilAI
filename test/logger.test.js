@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { logRequest } from '../src/logger.js';
@@ -31,6 +31,20 @@ test('écrit une ligne JSON horodatée par demande', async () => {
     assert.equal(first.cost, 0.00023);
     assert.equal(first.guichet, 'population');
     assert.ok(!Number.isNaN(Date.parse(first.timestamp)), 'horodatage invalide');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("un log impossible à écrire ne lève pas d'erreur, la ligne part dans la console", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'borne-logs-'));
+  // Un FICHIER à la place du dossier des logs : la création du dossier échoue forcément.
+  const notADirectory = join(dir, 'logs');
+  await writeFile(notADirectory, '');
+  const consoleError = t.mock.method(console, 'error', () => {});
+  try {
+    await logRequest(ENTRY, join(notADirectory, 'requests.log')); // ne doit pas lever d'erreur
+    assert.equal(consoleError.mock.callCount(), 1);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

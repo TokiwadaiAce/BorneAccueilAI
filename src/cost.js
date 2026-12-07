@@ -9,6 +9,14 @@ const PRICE_PER_MILLION = {
 };
 
 /**
+ * Vrai si on connaît le prix de ce modèle (et donc si on peut suivre son coût).
+ * @param {string} model
+ */
+export function hasPrice(model) {
+  return model in PRICE_PER_MILLION;
+}
+
+/**
  * Calcule le coût en dollars d'un appel à Claude à partir des tokens consommés.
  * Lève une erreur pour un modèle inconnu : mieux vaut planter que journaliser un coût de 0 $.
  * @param {string} model

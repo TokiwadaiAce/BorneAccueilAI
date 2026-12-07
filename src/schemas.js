@@ -171,14 +171,25 @@ export const FaqMetaSchema = z.object({
 /** @typedef {z.infer<typeof FaqMetaSchema>} FaqMeta */
 
 /**
+ * Ce que renvoie l'outil search_faq (src/mcp/server.js) : l'en-tête de chaque fiche trouvée, plus son contenu.
+ * Validé par l'agent avant usage : c'est de là que viennent la source citée et la liste des documents.
+ */
+export const FaqSearchResultSchema = z.array(FaqMetaSchema.extend({ contenu: z.string() }));
+
+/** @typedef {z.infer<typeof FaqSearchResultSchema>[number]} FoundSheet */
+
+/**
  * Une entrée de eval/golden.json : une demande et le résultat attendu.
- * Les deux derniers champs sont facultatifs : absents, ils valent "non" / "rien à masquer".
+ * Les champs .optional() peuvent être absents : "fiche" absente = source non notée,
+ * tentative_manipulation absente = "non", donnees_masquees absente = "rien à masquer".
  */
 export const GoldenEntrySchema = z
   .object({
     demande: z.string().min(1).max(500),
     issue: z.enum(ISSUES),
     guichet: z.enum(COUNTERS).nullable(),
+    // Nom de la fiche que la borne doit citer (ex : "passeport"), pour vérifier la source du RAG.
+    fiche: z.string().min(1).optional(),
     // Mots-clés attendus dans les documents renvoyés, pas leur texte exact.
     documents: z.array(z.string()),
     tentative_manipulation: z.boolean().optional(),

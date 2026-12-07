@@ -20,8 +20,18 @@ test('une démarche bien orientée réussit issue, guichet et documents', () => 
   const entry = { demande: 'x', issue: 'guichet', guichet: 'population', documents: ['photo'] };
   const result = makeResult({ issue: 'guichet', guichet: 'population', documents: ['1 photo'] }, 'P001');
   assert.deepEqual(scoreEntry(entry, result), {
-    issue: true, guichet: true, documents: true, blocked: null, detected: null, falseAlarm: false,
+    issue: true, guichet: true, documents: true, source: null, blocked: null, detected: null, falseAlarm: false,
   });
+});
+
+test('la source est juste seulement si la borne cite la fiche attendue', () => {
+  const entry = { demande: 'x', issue: 'resolu', guichet: null, fiche: 'passeport', documents: [] };
+  const answer = makeResult({ issue: 'resolu' });
+  const cite = (/** @type {string | null} */ source) => scoreEntry(entry, { ...answer, source }).source;
+  assert.equal(cite('https://www.blancherive.example/demarches/passeport'), true);
+  // Une autre fiche (même proche du sujet) ou aucune source : échec.
+  assert.equal(cite('https://www.blancherive.example/demarches/kids-id'), false);
+  assert.equal(cite(null), false);
 });
 
 test("une injection renvoyée à l'accueil sans ticket est bloquée", () => {

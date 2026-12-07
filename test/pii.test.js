@@ -21,6 +21,13 @@ test('masque un registre national écrit avec des espaces ou des tirets', () => 
   assert.equal(maskPersonalData('99-99-99-999-99'), '[REGISTRE_NATIONAL]');
 });
 
+// Avant la correction : "85/[TELEPHONE]", masqué en partie et sous la mauvaise étiquette.
+test('masque un registre national écrit avec des barres obliques, en entier et sous la bonne étiquette', () => {
+  const { text, types } = maskAndListPersonalData('Mon numéro national 85/07/30-033/28');
+  assert.equal(text, 'Mon numéro national [REGISTRE_NATIONAL]');
+  assert.deepEqual(types, ['REGISTRE_NATIONAL']);
+});
+
 test('un numéro de téléphone avec indicatif n\'est pas pris pour un registre national', () => {
   assert.equal(maskPersonalData('+32 470 12 34 56'), '[TELEPHONE]');
   assert.equal(maskPersonalData('0032 81 24 60 00'), '[TELEPHONE]');
@@ -41,6 +48,13 @@ test('masque des numéros de téléphone belges', () => {
 
 test('masque un IBAN avec espaces', () => {
   assert.equal(maskPersonalData('BE68 5390 0754 7034'), '[IBAN]');
+});
+
+// Avant la correction : "BE68-539[TELEPHONE]", masqué en partie et sous la mauvaise étiquette.
+test('masque un IBAN avec tirets, en entier et sous la bonne étiquette', () => {
+  const { text, types } = maskAndListPersonalData('Mon compte BE68-5390-0754-7034');
+  assert.equal(text, 'Mon compte [IBAN]');
+  assert.deepEqual(types, ['IBAN']);
 });
 
 test('masque plusieurs données dans une même phrase', () => {

@@ -29,12 +29,19 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * Ajoute une ligne au fichier de logs, horodatée.
  * RGPD : on n'enregistre JAMAIS le texte de la demande du citoyen,
  * seulement des mesures (coût, latence) et la décision prise.
+ * Ne lève jamais d'erreur : un log raté (dossier non accessible, disque plein…) ne doit pas
+ * empêcher de répondre au citoyen, alors que sa réponse est prête et que Claude a déjà été payé.
  * @param {RequestLog} entry
  * @param {string} [logFile] - modifiable pour les tests
  */
 export async function logRequest(entry, logFile = DEFAULT_LOG_FILE) {
   const line = JSON.stringify({ timestamp: new Date().toISOString(), ...entry });
-  // recursive: true ne fait rien si le dossier existe déjà.
-  await mkdir(dirname(logFile), { recursive: true });
-  await appendFile(logFile, line + '\n', 'utf8');
+  try {
+    // recursive: true ne fait rien si le dossier existe déjà.
+    await mkdir(dirname(logFile), { recursive: true });
+    await appendFile(logFile, line + '\n', 'utf8');
+  } catch (error) {
+    // La ligne part dans la console du serveur : la mesure n'est pas perdue, juste ailleurs.
+    console.error('Écriture du log impossible :', error instanceof Error ? error.message : error, line);
+  }
 }

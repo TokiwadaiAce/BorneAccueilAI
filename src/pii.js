@@ -6,8 +6,10 @@
 const RULES = [
   {
     name: 'IBAN',
-    // Ex : BE68 5390 0754 7034 (2 lettres, 2 chiffres, puis des groupes de 4 caractères)
-    pattern: /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b/gi,
+    // Ex : BE68 5390 0754 7034 (2 lettres, 2 chiffres, puis des groupes de 4 caractères).
+    // Groupes séparés par un espace, un tiret ou rien : sans le tiret, "BE68-5390-0754-7034"
+    // n'était masqué qu'en partie, par la règle du téléphone, et "BE68-539" partait chez Claude.
+    pattern: /\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]{4}){3,7}\b/gi,
     label: '[IBAN]',
   },
   {
@@ -18,10 +20,11 @@ const RULES = [
   },
   {
     name: 'national register number',
-    // 11 chiffres en groupes 2-2-2-3-2, séparés par un point, un tiret, un espace ou rien.
-    // Ex : 85.07.30-033.28, 85-07-30-033-28, 85 07 30 033 28 ou 85073003328.
-    // Les séparateurs sont tous acceptés car la reconnaissance vocale écrit souvent des espaces.
-    pattern: /\b\d{2}[.\- ]?\d{2}[.\- ]?\d{2}[.\- ]?\d{3}[.\- ]?\d{2}\b/g,
+    // 11 chiffres en groupes 2-2-2-3-2, séparés par un point, un tiret, une barre oblique, un espace ou rien.
+    // Ex : 85.07.30-033.28, 85-07-30-033-28, 85/07/30-033/28, 85 07 30 033 28 ou 85073003328.
+    // Les séparateurs sont tous acceptés car la reconnaissance vocale écrit souvent des espaces,
+    // et la barre oblique parce qu'on écrit souvent la date de naissance (le début du numéro) ainsi.
+    pattern: /\b\d{2}[.\-/ ]?\d{2}[.\-/ ]?\d{2}[.\-/ ]?\d{3}[.\-/ ]?\d{2}\b/g,
     label: '[REGISTRE_NATIONAL]',
   },
   {

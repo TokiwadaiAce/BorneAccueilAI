@@ -3,9 +3,15 @@
 // chaque réponse est validée par Zod, et chaque appel compte ses tokens et son coût.
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { calculateCost } from './cost.js';
+import { calculateCost, hasPrice } from './cost.js';
 
 export const MODEL = process.env.MODEL ?? 'claude-haiku-5-5';
+
+// Vérifié dès le démarrage : avec un nom inconnu (faute de frappe dans .env), chaque demande
+// paierait Claude puis planterait au calcul du coût. Mieux vaut que le serveur refuse de démarrer.
+if (!hasPrice(MODEL)) {
+  throw new Error(`Modèle "${MODEL}" inconnu : corriger MODEL dans .env, ou ajouter son prix dans src/cost.js`);
+}
 
 // Une seule nouvelle tentative : si Claude se trompe deux fois de suite,
 // insister coûte de l'argent pour rien, mieux vaut renvoyer vers l'accueil humain.

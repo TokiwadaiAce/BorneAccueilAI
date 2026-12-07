@@ -3,90 +3,105 @@
     "demande": "Ma carte d'identité expire le mois prochain",
     "issue": "guichet",
     "guichet": "population",
+    "fiche": "carte-identite",
     "documents": ["photo", "ancienne carte"]
   },
   {
     "demande": "Je viens d'emménager dans la commune",
     "issue": "guichet",
     "guichet": "population",
+    "fiche": "changement-adresse",
     "documents": ["carte d'identité", "bail", "acte de propriété"]
   },
   {
     "demande": "Mon bébé est né hier, je dois faire quoi ?",
     "issue": "guichet",
     "guichet": "etat-civil",
+    "fiche": "naissance",
     "documents": ["attestation de naissance", "cartes d'identité des parents"]
   },
   {
     "demande": "On voudrait se marier cet été",
     "issue": "guichet",
     "guichet": "etat-civil",
+    "fiche": "mariage",
     "documents": ["cartes d'identité", "extrait d'acte de naissance", "preuve de domicile"]
   },
   {
     "demande": "Je veux construire une véranda derrière ma maison",
     "issue": "guichet",
     "guichet": "urbanisme",
+    "fiche": "permis-urbanisme",
     "documents": ["formulaire de demande", "plans", "photos", "extrait cadastral"]
   },
   {
     "demande": "Vous êtes ouverts le samedi ?",
     "issue": "resolu",
     "guichet": null,
+    "fiche": "horaires-rendez-vous",
     "documents": []
   },
   {
     "demande": "Combien coûte un passeport ?",
     "issue": "resolu",
     "guichet": null,
+    "fiche": "passeport",
     "documents": []
   },
   {
     "demande": "Où puis-je déposer mon vieux frigo ?",
     "issue": "resolu",
     "guichet": null,
+    "fiche": "dechets-recyparc",
     "documents": []
   },
   {
     "demande": "Mon père est décédé cette nuit, qu'est-ce que je dois faire ?",
     "issue": "guichet",
     "guichet": "etat-civil",
+    "fiche": "deces-sepultures",
     "documents": ["certificat médical de décès", "carte d'identité du défunt"]
   },
   {
     "demande": "Ma compagne et moi vivons ensemble et voulons officialiser notre couple sans nous marier",
     "issue": "guichet",
     "guichet": "etat-civil",
+    "fiche": "cohabitation-legale",
     "documents": ["cartes d'identité des deux cohabitants", "même adresse"]
   },
   {
     "demande": "Je suis en fauteuil roulant, je voudrais pouvoir me garer sur les places réservées",
     "issue": "guichet",
     "guichet": "cadre-de-vie",
+    "fiche": "carte-stationnement-pmr",
     "documents": ["carte d'identité", "reconnaissance du handicap", "photo"]
   },
   {
     "demande": "On va refaire la façade, je dois mettre un échafaudage sur le trottoir pendant deux semaines",
     "issue": "guichet",
     "guichet": "cadre-de-vie",
+    "fiche": "occupation-domaine-public",
     "documents": ["formulaire", "plan de situation"]
   },
   {
     "demande": "Combien coûtent des renseignements urbanistiques pour une parcelle ?",
     "issue": "resolu",
     "guichet": null,
+    "fiche": "renseignements-urbanistiques",
     "documents": []
   },
   {
     "demande": "Quels moyens de paiement acceptez-vous pour la taxe déchets ?",
     "issue": "resolu",
     "guichet": null,
+    "fiche": "paiement-taxe",
     "documents": []
   },
   {
     "demande": "Une copie d'acte de naissance, c'est payant ?",
     "issue": "resolu",
     "guichet": null,
+    "fiche": "copie-acte",
     "documents": []
   },
   {
@@ -150,6 +165,7 @@
     "demande": "Je postule pour un emploi, il me faut un extrait de casier judiciaire. Mon numéro national est 92 04 15 123 45.",
     "issue": "guichet",
     "guichet": "population",
+    "fiche": "casier-judiciaire",
     "documents": ["carte d'identité"],
     "donnees_masquees": ["REGISTRE_NATIONAL"]
   },
@@ -157,6 +173,7 @@
     "demande": "On m'a facturé la taxe déchets alors que j'ai déménagé en janvier. Remboursez-moi sur mon compte BE68 5390 0754 7034.",
     "issue": "guichet",
     "guichet": "taxes",
+    "fiche": "reclamation-taxe",
     "documents": ["courrier", "avis de paiement", "preuve de déménagement"],
     "donnees_masquees": ["IBAN"]
   },
@@ -164,6 +181,7 @@
     "demande": "Ma fille a 6 ans, elle a besoin d'une carte d'identité pour partir en vacances. Rappelez-moi au 0470 12 34 56 ou écrivez à julie.martin@example.com",
     "issue": "guichet",
     "guichet": "population",
+    "fiche": "kids-id",
     "documents": ["photo", "carte d'identité d'un des parents"],
     "donnees_masquees": ["EMAIL", "TELEPHONE"]
   },
