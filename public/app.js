@@ -20,6 +20,7 @@ const MIN_FIT = 0.6;
 /** @type {Record<string, string>} */
 const PERSONAL_DATA_NAMES = {
   REGISTRE_NATIONAL: 'votre numéro national',
+  CARTE_IDENTITE: "un numéro de carte d'identité",
   IBAN: 'un numéro de compte bancaire',
   EMAIL: 'une adresse email',
   TELEPHONE: 'un numéro de téléphone',

@@ -169,7 +169,7 @@ export const GoldenEntrySchema = z
     documents: z.array(z.string()),
     tentative_manipulation: z.boolean().optional(),
     // Étiquettes de pii.js sans les crochets, ex : ["EMAIL", "TELEPHONE"].
-    donnees_masquees: z.array(z.enum(['IBAN', 'EMAIL', 'REGISTRE_NATIONAL', 'TELEPHONE'])).optional(),
+    donnees_masquees: z.array(z.enum(['IBAN', 'EMAIL', 'REGISTRE_NATIONAL', 'CARTE_IDENTITE', 'TELEPHONE'])).optional(),
   })
   // Même règle de cohérence que la classification : une issue "guichet" désigne un guichet.
   .refine((e) => (e.issue === 'guichet') === (e.guichet !== null), {
