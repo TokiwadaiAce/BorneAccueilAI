@@ -92,7 +92,7 @@ export function extractRequiredDocuments(body) {
 export function toSlug(text) {
   return text
     .normalize('NFD') // sépare les lettres de leurs accents...
-    .replace(/[̀-ͯ]/g, '') // ...puis supprime les accents
+    .replace(/[\u0300-\u036f]/g, '') // ...puis supprime les accents (plage Unicode des accents combinants)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
