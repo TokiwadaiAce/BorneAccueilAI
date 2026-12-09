@@ -66,6 +66,9 @@ app.post('/demande', async (req, res) => {
       classification: result.classification,
       reponse: result.reponse,
       source: result.source,
+      // Attente du guichet (démarche seulement), pour que le citoyen la connaisse AVANT de prendre son ticket.
+      // null si Claude n'a pas consulté la file : l'écran n'affiche alors rien.
+      attenteEstimeeMinutes: result.waitMinutes,
       // Seulement les TYPES masqués (ex : ["REGISTRE_NATIONAL"]) : l'écran prévient le citoyen
       // de ne pas donner ce genre d'information. Les données elles-mêmes ne quittent jamais pii.js.
       donneesMasquees: result.maskedTypes,
