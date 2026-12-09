@@ -3,8 +3,8 @@ import { getFaqCollection } from './chroma.js';
 
 // Au-delà de cette distance, un passage est jugé sans rapport avec la question.
 // Valeur mesurée (notes/comparaison-embeddings.md) : à 0,70, toutes les vraies questions
-// testées passent. C'est un filet permissif : la classification par Claude écarte déjà
-// le hors sujet, et le prompt de réponse impose de dire "je ne sais pas".
+// testées passent. C'est un filet permissif : l'agent écarte déjà le hors sujet sans chercher,
+// et son prompt lui interdit d'inventer : sans réponse dans les fiches, il renvoie à l'accueil.
 export const MAX_DISTANCE = 0.7;
 
 /**

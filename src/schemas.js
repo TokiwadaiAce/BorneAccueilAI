@@ -66,31 +66,6 @@ export const AgentResultSchema = z.object({
 });
 
 /**
- * Ce que Claude renvoie quand il répond à une question à partir des fiches (RAG).
- * Le schéma est construit à chaque question : le champ "source" n'accepte QUE les URL
- * des passages fournis, Claude ne peut donc pas citer une page inventée.
- * @param {[string, ...string[]]} allowedUrls - URL des fiches trouvées par la recherche (au moins une)
- */
-export function buildAnswerSchema(allowedUrls) {
-  return z
-    .object({
-      trouve: z.boolean().describe('true si les passages fournis permettent de répondre à la question'),
-      reponse: z
-        .string()
-        .describe('Réponse au citoyen en 1 à 3 phrases, basée uniquement sur les passages, sans mise en forme'),
-      source: z
-        .enum(allowedUrls)
-        .nullable()
-        .describe("URL de la fiche qui contient la réponse, null si trouve est false"),
-    })
-    // Une réponse "trouvée" sans source serait invérifiable : c'est le principe même du RAG.
-    .refine((r) => !r.trouve || r.source !== null, {
-      message: 'Une réponse trouvée doit citer sa source',
-      path: ['source'],
-    });
-}
-
-/**
  * Corps de la requête POST /demande envoyée par la borne.
  * La longueur maximale limite le coût d'un appel et la place laissée à une tentative d'injection :
  * une vraie demande au guichet tient en quelques phrases.

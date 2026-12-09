@@ -36,7 +36,7 @@ server.registerTool(
   async ({ question }) => {
     const passages = await searchFaq(question);
     // On cherche avec de petits passages (précis) mais on renvoie les fiches entières (complètes),
-    // comme dans rag/answer.js. Set : une fiche une seule fois même si plusieurs passages l'ont trouvée.
+    // pour que Claude ait tout le contexte. Set : une fiche une seule fois même si plusieurs passages l'ont trouvée.
     const names = [...new Set(passages.map((p) => p.fiche))];
     return jsonResult(
       names.map((name) => {

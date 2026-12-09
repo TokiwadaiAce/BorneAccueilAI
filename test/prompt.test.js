@@ -1,19 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAgentSystemPrompt, buildSystemPrompt, wrapCitizenRequest } from '../src/prompt.js';
+import { buildAgentSystemPrompt, wrapCitizenRequest } from '../src/prompt.js';
 import { loadServices } from '../src/data.js';
 import { ISSUES } from '../src/schemas.js';
 
-test('le prompt système liste chaque guichet de services.json', () => {
-  const services = loadServices();
-  const prompt = buildSystemPrompt(services);
-  for (const counter of services.guichets) {
-    assert.ok(prompt.includes(counter.id), `guichet manquant : ${counter.id}`);
-  }
-});
-
-// C'est le prompt réellement utilisé par l'API (agent.js).
-test("le prompt de l'agent liste chaque guichet et décrit chaque issue", () => {
+test("le prompt de l'agent liste chaque guichet de services.json et décrit chaque issue", () => {
   const services = loadServices();
   const prompt = buildAgentSystemPrompt(services);
   for (const counter of services.guichets) {

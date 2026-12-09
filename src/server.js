@@ -1,7 +1,6 @@
 // @ts-check
 // API de la borne. Lancement : npm start
 // Ce fichier ne gère que le HTTP (validation, réponse, logs) ; le traitement est fait par l'agent (agent.js).
-// pipeline.js (workflow fixe) n'est plus appelé ici : il ne sert que de point de comparaison pour l'évaluation.
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { DemandeSchema, SpeakSchema, TicketRequestSchema } from './schemas.js';

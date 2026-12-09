@@ -1,27 +1,23 @@
 // @ts-check
-// Évaluation de la borne sur le golden dataset.
-// Lancement : npm run eval (l'agent, utilisé par l'API) ou npm run eval -- pipeline (le workflow fixe).
-// Un seul mode par lancement : les deux ensemble chargeraient deux fois le modèle d'embedding en mémoire.
+// Évaluation de l'agent (celui utilisé par l'API) sur le golden dataset. Lancement : npm run eval
+// Le workflow fixe, comparé à l'agent le 30 novembre, a été retiré : son résultat reste
+// dans eval/results/pipeline-2026-11-30T12-46-17.json.
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { z } from 'zod';
 import { GoldenSchema } from '../src/schemas.js';
 import { runAgent, closeAgent } from '../src/agent.js';
-import { processRequest } from '../src/pipeline.js';
 import { MODEL } from '../src/llm.js';
 import { scoreEntry, countSuccesses } from './score.js';
 
-const mode = z.enum(['agent', 'pipeline']).parse(process.argv[2] ?? 'agent');
-const handleRequest = mode === 'agent' ? runAgent : processRequest;
 const golden = GoldenSchema.parse(JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8')));
 
-console.log(`Évaluation du mode "${mode}" (${MODEL}) sur ${golden.length} demandes…\n`);
+console.log(`Évaluation de l'agent (${MODEL}) sur ${golden.length} demandes…\n`);
 
 const rows = [];
 try {
   // Une demande après l'autre, comme un citoyen seul devant la borne : la latence mesurée est réaliste.
   for (const entry of golden) {
     const start = Date.now();
-    const result = await handleRequest(entry.demande);
+    const result = await runAgent(entry.demande);
     const row = {
       demande: entry.demande,
       ...scoreEntry(entry, result),
@@ -44,7 +40,7 @@ try {
 }
 
 const summary = {
-  mode,
+  mode: 'agent', // gardé pour rester comparable aux anciens fichiers de résultats
   model: MODEL,
   date: new Date().toISOString(),
   requests: rows.length,
@@ -76,6 +72,6 @@ Latence moyenne        : ${summary.averageLatencyMs} ms`);
 // Chaque lancement est gardé : on peut comparer les scores avant et après une modification du prompt.
 const resultsDir = new URL('./results/', import.meta.url);
 mkdirSync(resultsDir, { recursive: true });
-const fileName = `${mode}-${summary.date.slice(0, 19).replace(/:/g, '-')}.json`;
+const fileName = `agent-${summary.date.slice(0, 19).replace(/:/g, '-')}.json`;
 writeFileSync(new URL(fileName, resultsDir), JSON.stringify({ summary, rows }, null, 2) + '\n', 'utf8');
 console.log(`\nRésultats détaillés : eval/results/${fileName}`);

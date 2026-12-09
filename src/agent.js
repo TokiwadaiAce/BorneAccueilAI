@@ -1,6 +1,6 @@
 // @ts-check
 // L'agent : Claude décide lui-même quels outils du serveur MCP utiliser pour traiter la demande.
-// Dans pipeline.js, c'est le code qui enchaîne les étapes. Ici c'est une boucle :
+// Ce n'est pas le code qui enchaîne des étapes fixes (workflow) : c'est une boucle,
 // Claude demande un outil -> on l'exécute -> on lui renvoie le résultat -> jusqu'à sa réponse finale.
 import { fileURLToPath } from 'node:url';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -117,7 +117,7 @@ async function runTool(mcp, toolUse) {
  * @param {string} demande - texte brut, déjà validé par DemandeSchema
  */
 export async function runAgent(demande) {
-  // Comme dans le pipeline : on masque AVANT d'envoyer quoi que ce soit à Claude.
+  // On masque AVANT d'envoyer quoi que ce soit à Claude.
   // Les types masqués ne servent qu'aux alertes de sécurité.
   const { text: masked, types: maskedTypes } = maskAndListPersonalData(demande);
   const { mcp, tools } = await getConnection();
