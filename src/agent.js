@@ -251,7 +251,6 @@ function buildMeasures(usage, turns) {
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
     cost: calculateCost(MODEL, usage),
-    attempts: turns,
     claudeCalls: turns,
   };
 }

@@ -107,7 +107,6 @@ test("une erreur de l'agent garde le message d'origine et ce qui a déjà été 
     inputTokens: 3000,
     outputTokens: 100,
     cost: 0.00035,
-    attempts: 2,
     claudeCalls: 2,
   };
   const error = new AgentError(new Error('Claude est surchargé'), measures);
@@ -116,6 +115,6 @@ test("une erreur de l'agent garde le message d'origine et ce qui a déjà été 
 });
 
 test("une erreur de l'agent accepte une cause qui n'est pas une Error", () => {
-  const error = new AgentError('connexion coupée', { model: 'claude-haiku-5-5', inputTokens: 0, outputTokens: 0, cost: 0, attempts: 1, claudeCalls: 1 });
+  const error = new AgentError('connexion coupée', { model: 'claude-haiku-5-5', inputTokens: 0, outputTokens: 0, cost: 0, claudeCalls: 1 });
   assert.equal(error.message, 'connexion coupée');
 });

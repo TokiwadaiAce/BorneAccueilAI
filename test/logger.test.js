@@ -11,7 +11,7 @@ const ENTRY = {
   outputTokens: 92,
   cost: 0.00023,
   latencyMs: 1384,
-  attempts: 1,
+  claudeCalls: 1,
   issue: 'guichet',
   guichet: 'population',
 };

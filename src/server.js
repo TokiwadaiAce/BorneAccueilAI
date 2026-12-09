@@ -51,7 +51,6 @@ app.post('/demande', async (req, res) => {
       outputTokens: result.outputTokens,
       cost: result.cost,
       latencyMs,
-      attempts: result.attempts,
       claudeCalls: result.claudeCalls,
       issue: result.classification.issue,
       guichet: result.classification.guichet,
