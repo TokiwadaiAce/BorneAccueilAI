@@ -190,7 +190,7 @@ flowchart TB
 
 | Technologie | Rôle | Pourquoi ce choix |
 | --- | --- | --- |
-| **`node:test`** | 82 tests unitaires | Intégré à Node, aucune dépendance |
+| **`node:test`** | 90 tests unitaires | Intégré à Node, aucune dépendance |
 | **Golden dataset** | Mesure de la qualité des réponses du modèle | Un modèle de langage se mesure sur des cas réels, il ne se teste pas comme du code classique |
 | **Docker Compose** | Lancement de Chroma, de l'indexation et de l'API, dans l'ordre | Une seule commande, sur n'importe quel ordinateur |
 | **Journaux JSON Lines** | Une ligne par demande | Ajout en fin de fichier, lecture et calcul des coûts faciles |
@@ -361,7 +361,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 
 ### Tests unitaires
 
-**82 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
+**90 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
 
 - le masquage des données personnelles, avec de nombreux formats ;
 - la validation des requêtes et des réponses du modèle (réponse coupée, texte non JSON, règle de cohérence non respectée) ;
@@ -510,7 +510,7 @@ La borne est ensuite accessible sur <http://localhost:3000>. Le détail (dévelo
 
 | Commande | Rôle |
 | --- | --- |
-| `npm test` | Lance les 82 tests unitaires (gratuit) |
+| `npm test` | Lance les 90 tests unitaires (gratuit) |
 | `npm run eval` | Évalue l'agent sur le golden dataset (environ 0,03 $) |
 | `npm run ingest` | Réindexe les fiches après une modification |
 
