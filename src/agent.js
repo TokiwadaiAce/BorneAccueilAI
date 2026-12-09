@@ -87,6 +87,12 @@ async function connectToMcpServer() {
     env: { ...getDefaultEnvironment(), ...(process.env.CHROMA_URL && { CHROMA_URL: process.env.CHROMA_URL }) },
   });
   const mcp = new Client({ name: 'borne-agent', version: '0.1.0' });
+  // Si le processus du serveur MCP s'arrête (plantage, manque de mémoire…), on oublie la connexion :
+  // la demande suivante en relancera un. Sans cette ligne, la borne restait en panne ("Not connected")
+  // jusqu'au redémarrage de l'API, et Docker ne la relançait pas puisque l'API, elle, tournait toujours.
+  mcp.onclose = () => {
+    connection = null;
+  };
   await mcp.connect(transport);
 
   const { tools } = await mcp.listTools();
