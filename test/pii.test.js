@@ -28,6 +28,13 @@ test('masque un registre national écrit avec des barres obliques, en entier et 
   assert.deepEqual(types, ['REGISTRE_NATIONAL']);
 });
 
+// Avant la correction : rien n'était masqué, le numéro partait en clair chez Claude.
+test("masque un registre national dont le tiret est entouré d'espaces", () => {
+  const { text, types } = maskAndListPersonalData('Mon numéro national est le 85.07.30 - 033.28');
+  assert.equal(text, 'Mon numéro national est le [REGISTRE_NATIONAL]');
+  assert.deepEqual(types, ['REGISTRE_NATIONAL']);
+});
+
 test('un numéro de téléphone avec indicatif n\'est pas pris pour un registre national', () => {
   assert.equal(maskPersonalData('+32 470 12 34 56'), '[TELEPHONE]');
   assert.equal(maskPersonalData('0032 81 24 60 00'), '[TELEPHONE]');

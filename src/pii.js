@@ -24,7 +24,9 @@ const RULES = [
     // Ex : 85.07.30-033.28, 85-07-30-033-28, 85/07/30-033/28, 85 07 30 033 28 ou 85073003328.
     // Les séparateurs sont tous acceptés car la reconnaissance vocale écrit souvent des espaces,
     // et la barre oblique parce qu'on écrit souvent la date de naissance (le début du numéro) ainsi.
-    pattern: /\b\d{2}[.\-/ ]?\d{2}[.\-/ ]?\d{2}[.\-/ ]?\d{3}[.\-/ ]?\d{2}\b/g,
+    // {0,3} : jusqu'à 3 caractères de séparation, pour accepter un tiret entouré d'espaces
+    // ("85.07.30 - 033.28"), qui partait en clair avec un seul caractère autorisé.
+    pattern: /\b\d{2}[.\-/ ]{0,3}\d{2}[.\-/ ]{0,3}\d{2}[.\-/ ]{0,3}\d{3}[.\-/ ]{0,3}\d{2}\b/g,
     label: '[REGISTRE_NATIONAL]',
   },
   {
