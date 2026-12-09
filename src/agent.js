@@ -19,6 +19,12 @@ import { extractRequiredDocuments } from './rag/chunks.js';
 // Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre).
 const MAX_TURNS = 5;
 
+// Temps maximum pour traiter une demande entière, tous tours compris. Sans lui, le SDK attend
+// jusqu'à 10 minutes par appel : l'écran abandonne après 30 s (REQUEST_TIMEOUT_MS de public/app.js),
+// mais le serveur continuerait d'appeler Claude, et de payer, pour une réponse que personne ne lira.
+// 25 s : un peu moins que l'écran, pour que ce soit le serveur qui réponde et journalise le coût.
+const AGENT_TIMEOUT_MS = 25_000;
+
 const SYSTEM_PROMPT = buildAgentSystemPrompt(loadServices());
 
 const SERVER_PATH = fileURLToPath(new URL('./mcp/server.js', import.meta.url));
@@ -148,19 +154,24 @@ export async function runAgent(demande) {
   /** @type {import('zod').infer<typeof AgentResultSchema> | null} */
   let result = null;
   let turns = 0;
+  // Un seul compte à rebours pour toute la demande : à son terme, l'appel à Claude en cours est annulé.
+  const deadline = AbortSignal.timeout(AGENT_TIMEOUT_MS);
 
   try {
     while (turns < MAX_TURNS) {
       turns++;
-      const response = await anthropic.messages.create({
-        model: MODEL,
-        max_tokens: 2048,
-        system: SYSTEM_PROMPT,
-        tools,
-        messages,
-        // Format imposé à la réponse FINALE ; tant que Claude demande des outils, ce format ne s'applique pas.
-        output_config: { effort: 'low', format: zodOutputFormat(AgentResultSchema) },
-      });
+      const response = await anthropic.messages.create(
+        {
+          model: MODEL,
+          max_tokens: 2048,
+          system: SYSTEM_PROMPT,
+          tools,
+          messages,
+          // Format imposé à la réponse FINALE ; tant que Claude demande des outils, ce format ne s'applique pas.
+          output_config: { effort: 'low', format: zodOutputFormat(AgentResultSchema) },
+        },
+        { signal: deadline }
+      );
       usage.input_tokens += response.usage.input_tokens;
       usage.output_tokens += response.usage.output_tokens;
 
