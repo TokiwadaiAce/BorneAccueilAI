@@ -12,7 +12,7 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * @property {'ticket'} [event] - "ticket" pour POST /ticket ; absent pour une demande (POST /demande)
  * @property {string} [model] - absent pour un ticket (aucun appel à Claude)
  * @property {number} latencyMs
- * @property {number} [inputTokens] - absents si l'API Claude n'a pas répondu du tout
+ * @property {number} [inputTokens] - absents si la demande a échoué avant tout appel à Claude (serveur MCP injoignable)
  * @property {number} [outputTokens]
  * @property {number} [cost] - en dollars
  * @property {number} [attempts] - tentatives (pour l'agent : nombre de tours de la boucle)

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { DemandeSchema, SpeakSchema, TicketRequestSchema } from './schemas.js';
 import { synthesize } from './speech.js';
-import { runAgent, requestTicket } from './agent.js';
+import { AgentError, runAgent, requestTicket } from './agent.js';
 import { loadServices } from './data.js';
 import { MODEL } from './llm.js';
 import { logRequest } from './logger.js';
@@ -74,6 +74,9 @@ app.post('/demande', async (req, res) => {
     // Claude, Chroma ou le serveur MCP n'a pas répondu (panne, clé invalide…), même après les relances du SDK.
     await logRequest({
       model: MODEL,
+      // Suivi des coûts : une panne en cours de route a déjà consommé des tokens. AgentError
+      // les apporte (tokens, coût, tours) ; une autre erreur (serveur MCP injoignable) n'a rien coûté.
+      ...(error instanceof AgentError ? error.measures : {}),
       latencyMs: Date.now() - start,
       error: error instanceof Error ? error.message : String(error),
     });
