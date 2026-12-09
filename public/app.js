@@ -183,6 +183,8 @@ async function takeTicket(guichet, motif) {
   // "Nouvelle demande" aussi : sinon le ticket arriverait après la remise à zéro, et son numéro
   // serait affiché et annoncé au citoyen suivant.
   restartButton.disabled = true;
+  // "Impression" : le texte d'une vraie borne. Ici le ticket est seulement affiché et lu,
+  // l'imprimante est hors périmètre du projet (limite écrite dans le README).
   showStatus('Impression de votre ticket…', false);
 
   try {

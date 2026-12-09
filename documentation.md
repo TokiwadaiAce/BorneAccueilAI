@@ -425,7 +425,7 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 - **`POST /ticket` n'est relié à aucune demande** : quelqu'un qui appelle l'API directement peut obtenir un ticket.
 - **Mémoire** : le modèle d'embedding occupe ~1,4 Go. Sur un PC de 8 Go, il faut fermer les applications gourmandes.
 - **Image Docker lourde** : environ 2,3 Go.
-- **Données simulées** : files fixes, compteur de tickets remis à zéro à chaque redémarrage, une seule borne.
+- **Données simulées** : files fixes, compteur de tickets remis à zéro à chaque redémarrage, une seule borne. Le ticket est affiché et lu, pas imprimé : l'écran dit « Impression de votre ticket… » comme le ferait une vraie borne, mais l'imprimante est hors périmètre.
 - **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`.
 - **Latence** : environ 3 s par demande avec l'agent.
 - **Voix** : reconnaissance seulement dans Chrome et Edge, avec Internet. Voix de synthèse française, pas belge.

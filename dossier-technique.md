@@ -461,7 +461,7 @@ Un exemple d'amélioration mesurée : la demande « Je viens d'emménager dans l
 - **Masquage partiel** : les noms, les adresses postales et les numéros écrits en lettres ne sont pas masqués. À l'inverse, une date suivie d'un nombre peut être masquée à tort comme un téléphone.
 - **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique, pas pour une API ouverte sur Internet.
 - **Ressources** : le modèle d'embedding occupe environ 1,4 Go de mémoire ; l'image Docker pèse environ 2,3 Go.
-- **Données simulées** : files d'attente fixes, une seule borne, compteur de tickets remis à zéro au redémarrage.
+- **Données simulées** : files d'attente fixes, une seule borne, compteur de tickets remis à zéro au redémarrage. Le ticket est affiché et lu, pas imprimé : l'imprimante d'une vraie borne est hors périmètre.
 - **Voix** : reconnaissance vocale uniquement dans Chrome et Edge, avec une connexion Internet ; voix de synthèse française, pas belge.
 - **Langue** : français uniquement.
 

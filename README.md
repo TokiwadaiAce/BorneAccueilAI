@@ -248,7 +248,7 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 - **Le texte de la réponse n'est pas vérifié** : le code contrôle que la source citée existe, pas que la phrase de Claude la recopie fidèlement.
 - **Mémoire** : le modèle d'embedding occupe ~1,4 Go (conteneur de l'API). Sur une machine de 8 Go, il faut fermer les applications gourmandes, sinon le chargement échoue (`bad allocation`). Piste : la version quantifiée du modèle (~120 Mo), à remesurer avant de l'adopter.
 - **Image Docker lourde** : 2,26 Go (mesurée avant l'ajout de Piper, ~85 Mo de plus), dont ~470 Mo de modèle ; `onnxruntime-node` embarque ses binaires pour tous les systèmes.
-- **Données simulées** : les files d'attente sont fixes (`queues.json`) et le compteur de tickets repart de zéro à chaque redémarrage (une seule borne).
+- **Données simulées** : les files d'attente sont fixes (`queues.json`) et le compteur de tickets repart de zéro à chaque redémarrage (une seule borne). Le ticket est affiché et lu, pas imprimé : l'imprimante d'une vraie borne est hors périmètre.
 - **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`. En changer un impose de changer l'autre, puis de relancer l'indexation.
 - **Latence** : ~3 s par demande avec l'agent (dernière passe), contre ~2 s avec l'ancien workflow fixe.
 - **Voix** : la reconnaissance vocale ne marche que dans Chrome et Edge, avec Internet (ailleurs, le bouton micro est caché et la saisie au clavier reste). La synthèse utilise une voix française de France (Piper « siwis ») : pas de voix belge. Si Piper échoue, c'est la voix du navigateur qui lit.
