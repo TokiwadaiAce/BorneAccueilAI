@@ -1,8 +1,8 @@
 // @ts-check
 
 // Chaque règle = un motif (regex) et l'étiquette qui le remplace.
-// L'ordre compte : on traite d'abord les formats les plus précis (IBAN, email, registre national),
-// et le téléphone en dernier car son motif est le plus large.
+// L'ordre compte : on traite d'abord les formats les plus précis (IBAN, email, registre national,
+// carte d'identité), et le téléphone en dernier car son motif est le plus large.
 const RULES = [
   {
     name: 'IBAN',
@@ -28,6 +28,14 @@ const RULES = [
     // ("85.07.30 - 033.28"), qui partait en clair avec un seul caractère autorisé.
     pattern: /\b\d{2}[.\-/ ]{0,3}\d{2}[.\-/ ]{0,3}\d{2}[.\-/ ]{0,3}\d{3}[.\-/ ]{0,3}\d{2}\b/g,
     label: '[REGISTRE_NATIONAL]',
+  },
+  {
+    name: 'identity card number',
+    // Numéro de la carte d'identité belge : 12 chiffres en groupes 3-7-2. Ex : 591-1234567-89.
+    // Avant le téléphone : sinon un numéro de carte contenant un 0 serait masqué en partie,
+    // et sous la mauvaise étiquette. Contrepartie assumée : tout nombre de 12 chiffres est masqué.
+    pattern: /\b\d{3}[.\- ]?\d{7}[.\- ]?\d{2}\b/g,
+    label: '[CARTE_IDENTITE]',
   },
   {
     name: 'phone',

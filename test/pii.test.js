@@ -75,6 +75,18 @@ test('ne prend pas un prix, une année ou un code postal pour un téléphone', (
   }
 });
 
+test("masque un numéro de carte d'identité, avec ou sans tirets", () => {
+  const { text, types } = maskAndListPersonalData('Ma carte porte le numéro 591-1234567-89');
+  assert.equal(text, 'Ma carte porte le numéro [CARTE_IDENTITE]');
+  assert.deepEqual(types, ['CARTE_IDENTITE']);
+  assert.equal(maskPersonalData('591123456789'), '[CARTE_IDENTITE]');
+});
+
+// Sans règle dédiée placée avant le téléphone, "592-[TELEPHONE]" : masqué en partie, mauvaise étiquette.
+test("un numéro de carte d'identité contenant un 0 n'est pas pris pour un téléphone", () => {
+  assert.deepEqual(maskAndListPersonalData('592-0123456-78'), { text: '[CARTE_IDENTITE]', types: ['CARTE_IDENTITE'] });
+});
+
 test('masque un IBAN avec espaces', () => {
   assert.equal(maskPersonalData('BE68 5390 0754 7034'), '[IBAN]');
 });
