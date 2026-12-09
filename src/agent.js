@@ -34,6 +34,21 @@ const FALLBACK_CLASSIFICATION = {
   tentative_manipulation: false,
 };
 
+/**
+ * Erreur survenue pendant le traitement d'une demande. Elle garde ce que la demande a déjà
+ * consommé : une demande qui échoue au 2e tour a quand même payé le 1er.
+ */
+export class AgentError extends Error {
+  /**
+   * @param {unknown} cause - l'erreur d'origine, dont on reprend le message
+   * @param {ReturnType<typeof buildMeasures>} measures - tokens, coût et tours au moment de la panne
+   */
+  constructor(cause, measures) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.measures = measures;
+  }
+}
+
 /** Connexion au serveur MCP, créée à la première demande puis réutilisée. */
 let connection = null;
 
@@ -134,48 +149,54 @@ export async function runAgent(demande) {
   let result = null;
   let turns = 0;
 
-  while (turns < MAX_TURNS) {
-    turns++;
-    const response = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 2048,
-      system: SYSTEM_PROMPT,
-      tools,
-      messages,
-      // Format imposé à la réponse FINALE ; tant que Claude demande des outils, ce format ne s'applique pas.
-      output_config: { effort: 'low', format: zodOutputFormat(AgentResultSchema) },
-    });
-    usage.input_tokens += response.usage.input_tokens;
-    usage.output_tokens += response.usage.output_tokens;
-
-    // Pas de demande d'outil : c'est la réponse finale.
-    if (response.stop_reason !== 'tool_use') {
-      result = parseResponse(AgentResultSchema, response);
-      break;
-    }
-
-    // Claude demande un ou plusieurs outils : on garde sa demande dans l'historique,
-    // on exécute chaque outil, puis on renvoie tous les résultats dans un seul message.
-    messages.push({ role: 'assistant', content: response.content });
-    const toolResults = [];
-    for (const block of response.content) {
-      if (block.type !== 'tool_use') continue;
-      const output = await runTool(mcp, block);
-      if (output.isError) {
-        // Claude reçoit l'erreur et renvoie vers l'accueil ; sans cette ligne, la panne
-        // (ex : index Chroma absent) ne serait visible nulle part côté serveur.
-        console.error(`Outil ${block.name} en erreur :`, output.text);
-      } else {
-        rememberSheets(block.name, output.text, seenSheets);
-      }
-      toolResults.push({
-        type: 'tool_result',
-        tool_use_id: block.id,
-        content: output.text,
-        is_error: output.isError,
+  try {
+    while (turns < MAX_TURNS) {
+      turns++;
+      const response = await anthropic.messages.create({
+        model: MODEL,
+        max_tokens: 2048,
+        system: SYSTEM_PROMPT,
+        tools,
+        messages,
+        // Format imposé à la réponse FINALE ; tant que Claude demande des outils, ce format ne s'applique pas.
+        output_config: { effort: 'low', format: zodOutputFormat(AgentResultSchema) },
       });
+      usage.input_tokens += response.usage.input_tokens;
+      usage.output_tokens += response.usage.output_tokens;
+
+      // Pas de demande d'outil : c'est la réponse finale.
+      if (response.stop_reason !== 'tool_use') {
+        result = parseResponse(AgentResultSchema, response);
+        break;
+      }
+
+      // Claude demande un ou plusieurs outils : on garde sa demande dans l'historique,
+      // on exécute chaque outil, puis on renvoie tous les résultats dans un seul message.
+      messages.push({ role: 'assistant', content: response.content });
+      const toolResults = [];
+      for (const block of response.content) {
+        if (block.type !== 'tool_use') continue;
+        const output = await runTool(mcp, block);
+        if (output.isError) {
+          // Claude reçoit l'erreur et renvoie vers l'accueil ; sans cette ligne, la panne
+          // (ex : index Chroma absent) ne serait visible nulle part côté serveur.
+          console.error(`Outil ${block.name} en erreur :`, output.text);
+        } else {
+          rememberSheets(block.name, output.text, seenSheets);
+        }
+        toolResults.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: output.text,
+          is_error: output.isError,
+        });
+      }
+      messages.push({ role: 'user', content: toolResults });
     }
-    messages.push({ role: 'user', content: toolResults });
+  } catch (error) {
+    // Panne en cours de route (Claude surchargé, serveur MCP arrêté…) : les tours déjà faits
+    // sont payés. L'erreur repart avec les mesures, pour que le serveur journalise le coût réel.
+    throw new AgentError(error, buildMeasures(usage, turns));
   }
 
   return {
