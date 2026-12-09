@@ -32,7 +32,13 @@ const RULES = [
   {
     name: 'phone',
     // Numéros belges : 0470 12 34 56, 081/24.60.00, +32 470 12 34 56, 0032 81 24 60 00
-    pattern: /(?:\+32|0032|0)[\s./-]?\d(?:[\s./-]?\d){7,8}/g,
+    // Entre deux chiffres, jusqu'à 3 caractères de séparation, parenthèses comprises :
+    // "0470 - 12 34 56" et "+32 (0)470 12 34 56" partaient en clair.
+    // \d* à la fin : si le numéro est trop long, ses derniers chiffres sont masqués avec lui
+    // au lieu de rester en clair derrière l'étiquette.
+    // Contrepartie assumée (dans le doute, on masque) : une suite de chiffres qui commence par 0,
+    // comme "08.30 - 12.00 / 13.30", peut être prise pour un téléphone.
+    pattern: /(?:\+32|0032|0)[\s./()-]{0,3}\d(?:[\s./()-]{0,3}\d){7,8}\d*/g,
     label: '[TELEPHONE]',
   },
 ];

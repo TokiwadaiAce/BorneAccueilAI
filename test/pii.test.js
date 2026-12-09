@@ -53,6 +53,28 @@ test('masque des numéros de téléphone belges', () => {
   assert.equal(maskPersonalData('+32 470 12 34 56'), '[TELEPHONE]');
 });
 
+// Avant la correction : rien n'était masqué pour ces deux écritures.
+test("masque un téléphone écrit avec un tiret entouré d'espaces ou avec (0)", () => {
+  assert.equal(maskPersonalData('Appelez-moi au 0470 - 12 34 56'), 'Appelez-moi au [TELEPHONE]');
+  assert.equal(maskPersonalData('+32 (0)470 12 34 56'), '[TELEPHONE]');
+});
+
+// Avant la correction : "[TELEPHONE]789012", la fin du numéro restait en clair.
+test("masque en entier un numéro trop long pour être un téléphone", () => {
+  assert.equal(maskPersonalData('0470123456789012'), '[TELEPHONE]');
+});
+
+// Le motif du téléphone est large : on vérifie qu'il laisse les nombres du quotidien tranquilles.
+test('ne prend pas un prix, une année ou un code postal pour un téléphone', () => {
+  for (const text of [
+    "J'ai payé 150 euros le 3 mars 2024",
+    "J'habite au 25 rue de Fer, 5000 Namur",
+    'Je voudrais un rendez-vous lundi à 10h30',
+  ]) {
+    assert.equal(maskPersonalData(text), text);
+  }
+});
+
 test('masque un IBAN avec espaces', () => {
   assert.equal(maskPersonalData('BE68 5390 0754 7034'), '[IBAN]');
 });
