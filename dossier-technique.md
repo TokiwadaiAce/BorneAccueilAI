@@ -190,7 +190,7 @@ flowchart TB
 
 | Technologie | Rôle | Pourquoi ce choix |
 | --- | --- | --- |
-| **`node:test`** | 90 tests unitaires | Intégré à Node, aucune dépendance |
+| **`node:test`** | 82 tests unitaires | Intégré à Node, aucune dépendance |
 | **Golden dataset** | Mesure de la qualité des réponses du modèle | Un modèle de langage se mesure sur des cas réels, il ne se teste pas comme du code classique |
 | **Docker Compose** | Lancement de Chroma, de l'indexation et de l'API, dans l'ordre | Une seule commande, sur n'importe quel ordinateur |
 | **Journaux JSON Lines** | Une ligne par demande | Ajout en fin de fichier, lecture et calcul des coûts faciles |
@@ -236,10 +236,9 @@ Le projet n'a que **six dépendances** : le SDK d'Anthropic, le SDK MCP, le clie
 ├── src/
 │   ├── server.js      API Express
 │   ├── agent.js       agent : masquage, boucle d'outils, contrôles, ticket
-│   ├── pipeline.js    workflow fixe, gardé comme point de comparaison
 │   ├── mcp/server.js  serveur MCP et ses trois outils
 │   ├── rag/           découpage, indexation, embeddings, recherche
-│   ├── llm.js         appels au modèle et validation des réponses
+│   ├── llm.js         client du modèle et validation des réponses
 │   ├── schemas.js     tous les schémas de validation
 │   ├── prompt.js      consignes du modèle et balisage de la demande
 │   ├── pii.js         masquage des données personnelles
@@ -247,7 +246,7 @@ Le projet n'a que **six dépendances** : le SDK d'Anthropic, le SDK MCP, le clie
 │   ├── cost.js        calcul du coût
 │   ├── logger.js      journaux
 │   └── speech.js      synthèse vocale
-├── public/        écran de la borne
+├── public/        écran de la borne : comportement (app.js) et cartes affichées (cards.js)
 ├── eval/          golden dataset, script et résultats d'évaluation
 ├── test/          tests unitaires
 └── Dockerfile, docker-compose.yml
@@ -362,7 +361,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 
 ### Tests unitaires
 
-**90 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
+**82 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
 
 - le masquage des données personnelles, avec de nombreux formats ;
 - la validation des requêtes et des réponses du modèle (réponse coupée, texte non JSON, règle de cohérence non respectée) ;
@@ -372,7 +371,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 - le découpage des fiches et le format des 20 fiches réelles ;
 - le calcul du coût, les journaux, les alertes, les règles de notation et la cohérence du golden dataset.
 
-Les appels réels au modèle et la recherche dans Chroma ne sont pas couverts par les tests unitaires : ils sont mesurés par l'évaluation.
+Les appels réels au modèle et la recherche dans Chroma ne sont pas couverts par les tests unitaires : ils sont mesurés par l'évaluation. L'écran est vérifié à la main dans le navigateur, carte par carte.
 
 ### Évaluation sur le golden dataset
 
@@ -411,7 +410,7 @@ Critères mesurés : bonne issue, bon guichet, documents complets, bonne fiche c
 | Coût | 0,019 $ | **0,004 $** |
 | Temps de réponse moyen | 4,6 s | **2,1 s** |
 
-Le workflow fixe est cinq fois moins cher et deux fois plus rapide, mais se trompe là où il faut du jugement (il envoyait au guichet de simples questions de prix). L'agent a été retenu.
+Le workflow fixe est cinq fois moins cher et deux fois plus rapide, mais se trompe là où il faut du jugement (il envoyait au guichet de simples questions de prix). L'agent a été retenu, et le workflow fixe retiré du code ensuite, pour n'avoir qu'un seul chemin à maintenir ; son résultat reste dans les fichiers d'évaluation, et son code dans l'historique git.
 
 **Lecture des résultats.** Les réponses d'un modèle varient d'une exécution à l'autre : sur des passes proches, les scores ont été de 25/25, 23/25 puis 27/27. Les consignes ont été ajustées au fil des passes, et la complétude des documents est vérifiée par mots-clés. Les quatre dernières demandes ajoutées (urgences et demandes dangereuses) et le critère « bonne fiche citée » restent à mesurer. Des chiffres définitifs demanderaient plusieurs passes et un jeu de test jamais utilisé pour les réglages.
 
@@ -511,9 +510,8 @@ La borne est ensuite accessible sur <http://localhost:3000>. Le détail (dévelo
 
 | Commande | Rôle |
 | --- | --- |
-| `npm test` | Lance les 90 tests unitaires (gratuit) |
+| `npm test` | Lance les 82 tests unitaires (gratuit) |
 | `npm run eval` | Évalue l'agent sur le golden dataset (environ 0,03 $) |
-| `npm run eval -- pipeline` | Évalue le workflow fixe, pour comparaison |
 | `npm run ingest` | Réindexe les fiches après une modification |
 
 ### Scénarios de démonstration

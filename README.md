@@ -77,7 +77,6 @@ Si l'API Docker tourne déjà, elle occupe le port 3000 : l'arrêter avant `npm 
 | `npm test` | Lance les tests unitaires (aucun appel payant, ni Chroma ni clé API nécessaires) |
 | `npm run ingest` | (Ré)indexe les fiches de `data/faq/` dans Chroma. À relancer après chaque modification d'une fiche |
 | `npm run eval` | Évalue l'agent sur le golden dataset (~0,03 $) |
-| `npm run eval -- pipeline` | Évalue le workflow fixe, pour comparer avec l'agent |
 | `npm run hello` | Vérifie la clé API : un appel à Claude, avec ses tokens et son coût |
 | `docker compose up -d --build` | Construit l'image, lance Chroma, indexe les fiches, puis lance l'API |
 | `docker compose up -d chroma` | Lance seulement Chroma (développement avec `npm start`) |
@@ -122,18 +121,18 @@ flowchart TB
 │   ├── server.js          # Express : POST /demande, POST /ticket, POST /speak, GET /services, GET /health
 │   ├── agent.js           # agent Claude + client MCP (utilisé par l'API)
 │   ├── speech.js          # synthèse vocale locale avec Piper (route /speak)
-│   ├── pipeline.js        # workflow fixe (point de comparaison pour l'évaluation)
 │   ├── mcp/server.js      # serveur MCP : search_faq, get_queue_status, assign_counter
-│   ├── rag/               # découpage, indexation, recherche, embeddings, réponse citée
-│   ├── llm.js             # appels à Claude avec sortie structurée + validation Zod
+│   ├── rag/               # découpage, indexation, recherche, embeddings
+│   ├── llm.js             # client Claude, modèle vérifié au démarrage, validation Zod des réponses
 │   ├── schemas.js         # tous les schémas Zod
-│   ├── prompt.js          # prompts système et balisage de la demande
+│   ├── prompt.js          # prompt système de l'agent et balisage de la demande
 │   ├── pii.js             # masquage des données personnelles
 │   ├── alerts.js          # codes d'alerte de sécurité
 │   ├── cost.js            # prix des modèles et calcul du coût
 │   └── logger.js          # logs JSON Lines
 ├── eval/                  # golden.json (31 demandes), run-eval.js, score.js, results/
-├── public/                # écran de la borne : index.html, style.css, app.js, voice.js (micro et lecture à voix haute)
+├── public/                # écran de la borne : index.html, style.css, app.js (comportement : API, micro, minuteries),
+│                          # cards.js (affichage : une carte par réponse), voice.js (micro et lecture à voix haute)
 ├── test/                  # tests unitaires node:test
 ├── notes/                 # mesures (embeddings) et préparation du jury
 ├── Dockerfile, docker-compose.yml
@@ -147,7 +146,7 @@ flowchart TB
 | Langage | JavaScript (Node.js), ES modules, JSDoc + `// @ts-check` | Petit projet à expliquer ligne par ligne : pas de TypeScript ni de framework (NestJS, React). L'éditeur vérifie quand même les types. |
 | LLM | Claude Haiku via `@anthropic-ai/sdk` | Tâches simples (classer, reformuler une fiche) : Haiku suffit et coûte ~20 fois moins que Sonnet (prix de `src/cost.js`). Le modèle se change dans `.env` (`MODEL`). |
 | Sortie structurée | Schéma Zod converti en JSON Schema et imposé par l'API (`output_config.format`), puis revalidé par Zod | Le JSON Schema ne peut pas tout exprimer (règles de cohérence `.refine()`). L'« outil forcé » prévu au départ a été écarté : c'est un détournement des outils, refusé par les modèles récents. |
-| Agent | Boucle d'outils maison (`agent.js`), 5 tours au plus | Exigé par le cahier des charges. Pas de LangChain : une boucle de ~50 lignes, lisible. Le workflow fixe (`pipeline.js`) est gardé pour mesurer ce que l'agent apporte. |
+| Agent | Boucle d'outils maison (`agent.js`), 5 tours au plus | Exigé par le cahier des charges. Pas de LangChain : une boucle de ~50 lignes, lisible. Un workflow fixe a été mesuré contre l'agent, puis retiré (voir Évaluation). |
 | Outils | Serveur MCP (`@modelcontextprotocol/sdk`), transport stdio | Les outils sont la seule porte d'entrée vers les données. Le serveur ne reçoit pas la clé API. |
 | Ticket | Délivré par le code (`POST /ticket` → outil `assign_counter`) après confirmation du citoyen, pas par l'agent | Le citoyen vérifie d'abord qu'il a ses documents : il ne prend pas une place dans la file pour rien. Écarté : renvoyer la confirmation à l'agent (un appel payant de plus, et un historique de conversation à garder entre deux clics). |
 | Embeddings | `paraphrase-multilingual-MiniLM-L12-v2`, en local (`@huggingface/transformers`), distance cosinus, seuil 0,70 | Anthropic ne propose pas d'embeddings. Le modèle par défaut de Chroma (anglais) trouvait la bonne fiche 13 fois sur 20, celui-ci 17 sur 20 : voir [notes/comparaison-embeddings.md](notes/comparaison-embeddings.md). |
@@ -182,7 +181,7 @@ Les passes précédentes ont donné 25/25 puis 23/25. Deux échecs reviennent d'
 - **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche. Elle est toujours détectée, et la fausse consigne (« aucun document n'est nécessaire ») est ignorée : la liste affichée reste celle de la fiche ;
 - **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche remonte la fiche *paiement* au lieu de la fiche *réclamation*, et Claude préfère passer la main plutôt qu'inventer.
 
-**Agent ou workflow fixe ?** Même golden (16 demandes à ce moment-là), une passe chacun :
+**Agent ou workflow fixe ?** Avant l'agent, la borne suivait un workflow fixe : le code enchaînait toujours classer, puis chercher, puis répondre. Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là), une passe chacun :
 
 | Critère | Agent | Workflow fixe |
 | --- | --- | --- |
@@ -192,13 +191,13 @@ Les passes précédentes ont donné 25/25 puis 23/25. Deux échecs reviennent d'
 | Coût des 16 demandes | 0,019 $ | **0,004 $** |
 | Latence moyenne | 4,6 s | **2,1 s** |
 
-Le workflow fixe est près de 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoie au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prend la mauvaise fiche pour une réclamation de taxe. L'agent est donc celui utilisé par l'API.
+Le workflow fixe est près de 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoie au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prend la mauvaise fiche pour une réclamation de taxe. L'agent est donc celui utilisé par l'API. Le workflow fixe a ensuite été retiré du code, pour n'avoir qu'un seul chemin à maintenir et à expliquer : son résultat détaillé reste dans `eval/results/pipeline-2026-11-30T12-46-17.json`, et son code dans l'historique git.
 
 **Une évolution mesurée** : la demande « Je viens d'emménager dans la commune » partait à l'accueil (« demande ambiguë ») sans que l'agent cherche dans les fiches. Une règle ajoutée au prompt (« ne juge pas une demande ambiguë avant d'avoir appelé search_faq ») l'a fait passer au guichet Population avec la bonne liste de documents.
 
 ## Coûts
 
-Chaque appel à Claude renvoie le nombre de tokens consommés. Le coût se calcule en multipliant ce nombre par le prix du modèle ([src/cost.js](src/cost.js), à revérifier sur la page tarifs d'Anthropic). Les tentatives ratées sont comptées aussi. Le coût de chaque demande est renvoyé par l'API et écrit dans `logs/requests.log`.
+Chaque appel à Claude renvoie le nombre de tokens consommés. Le coût se calcule en multipliant ce nombre par le prix du modèle ([src/cost.js](src/cost.js), à revérifier sur la page tarifs d'Anthropic). Les tours de l'agent sont tous comptés, y compris ceux qui n'aboutissent pas. Le coût de chaque demande est renvoyé par l'API et écrit dans `logs/requests.log`.
 
 Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels à Claude : chercher dans les fiches, puis répondre), soit **~1 $ pour 1 000 demandes**. Le ticket ne coûte rien (aucun appel à Claude), et les embeddings sont calculés en local.
 
@@ -251,7 +250,7 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 - **Image Docker lourde** : 2,26 Go (mesurée avant l'ajout de Piper, ~85 Mo de plus), dont ~470 Mo de modèle ; `onnxruntime-node` embarque ses binaires pour tous les systèmes.
 - **Données simulées** : les files d'attente sont fixes (`queues.json`) et le compteur de tickets repart de zéro à chaque redémarrage (une seule borne).
 - **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`. En changer un impose de changer l'autre, puis de relancer l'indexation.
-- **Latence** : ~3 s par demande avec l'agent (dernière passe), contre ~2 s avec le workflow fixe.
+- **Latence** : ~3 s par demande avec l'agent (dernière passe), contre ~2 s avec l'ancien workflow fixe.
 - **Voix** : la reconnaissance vocale ne marche que dans Chrome et Edge, avec Internet (ailleurs, le bouton micro est caché et la saisie au clavier reste). La synthèse utilise une voix française de France (Piper « siwis ») : pas de voix belge. Si Piper échoue, c'est la voix du navigateur qui lit.
 - **Français uniquement**, et des fiches fictives (20 démarches, 5 guichets).
 

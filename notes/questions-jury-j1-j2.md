@@ -3,7 +3,7 @@
 Pour s'entraîner : lire la question, répondre à voix haute **sans regarder**, puis comparer avec la réponse proposée.
 Les liens renvoient au fichier concerné (sans numéro de ligne, pour qu'ils restent justes quand le code bouge).
 
-Fichier commencé aux jours 1 et 2, mis à jour le 3 décembre 2026 pour correspondre au projet terminé (agent, RAG, serveur MCP, Docker).
+Fichier commencé aux jours 1 et 2, mis à jour le 3 décembre 2026 pour correspondre au projet terminé (agent, RAG, serveur MCP, Docker), puis le 9 décembre (workflow fixe retiré, écran découpé en deux fichiers).
 
 ---
 
@@ -50,7 +50,6 @@ L'outil forcé détourne le mécanisme des outils (« fais semblant d'appeler ce
 
 **9. Que se passe-t-il si Claude renvoie une réponse invalide ?**
 L'agent ne la relance pas : il renvoie vers l'accueil humain, et le log porte l'alerte `reponse_invalide`. Même chose si les 5 tours sont épuisés. Le citoyen est toujours orienté.
-(Le workflow fixe, gardé pour la comparaison, fait lui une nouvelle tentative, une seule : si Claude se trompe deux fois, une troisième a peu de chances de réussir et coûte de l'argent.)
 → `finalizeResult` dans [src/agent.js](../src/agent.js), [src/llm.js](../src/llm.js)
 
 **10. Pourquoi vérifier `stop_reason` ?**
@@ -62,7 +61,7 @@ Si la réponse a été coupée (`max_tokens`) ou refusée, le JSON est incomplet
 ## Agent et serveur MCP
 
 **11. Pourquoi un agent plutôt qu'un workflow fixe ?**
-Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là). Le workflow fixe est environ 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoyait au guichet de simples questions (prix d'un passeport, vieux frigo). L'agent a eu 16/16 bonnes issues, contre 13/16. Le workflow fixe (`pipeline.js`) n'est plus utilisé par l'API ; il ne sert qu'à cette comparaison.
+Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là). Le workflow fixe est environ 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoyait au guichet de simples questions (prix d'un passeport, vieux frigo). L'agent a eu 16/16 bonnes issues, contre 13/16. Le workflow fixe a ensuite été retiré du code : garder deux chemins, c'était deux prompts, deux façons de gérer une erreur, et environ 300 lignes que la borne n'utilisait pas. Son résultat reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
 → [README, section Évaluation](../README.md#évaluation)
 
 **12. Comment empêches-tu l'agent de tourner en boucle ?**
@@ -202,7 +201,7 @@ Le SDK relance déjà 2 fois. Si ça échoue encore, l'API renvoie 503 et le mes
 
 **39. Pourquoi `textContent` et pas `innerHTML` dans l'écran ?**
 `textContent` affiche le texte tel quel. `innerHTML` l'interpréterait comme du HTML : un texte malveillant (venant du citoyen ou de Claude) pourrait injecter un script dans la page (faille XSS).
-→ [public/app.js](../public/app.js)
+→ [public/cards.js](../public/cards.js)
 
 **40. Pourquoi désactiver les boutons pendant un appel ?**
 Un double clic enverrait deux fois la même demande (et chaque appel coûte de l'argent), ou délivrerait deux tickets. « Nouvelle demande » est aussi bloqué pendant l'impression du ticket : sinon le numéro serait annoncé au citoyen suivant.
@@ -216,34 +215,42 @@ Oui, c'est une limite connue et documentée : rien ne relie le ticket à une dem
 **43. Comment l'IA est-elle signalée au citoyen (AI Act) ?**
 Un bandeau en bas de l'écran, toujours visible : « Vous échangez avec un assistant automatique ». Il rappelle que les réponses viennent des fiches de la commune et qu'un agent reste à l'accueil. La borne informe et oriente sans décider de l'accès à un droit : a priori un risque limité, avec obligation de transparence, à faire confirmer par un juriste.
 
+**44. Comment est organisé le code de l'écran ?**
+En deux fichiers, chacun avec un seul rôle :
+- **`app.js`, ce que la borne fait :** appels à l'API, micro, délai de 30 secondes, retour automatique à l'accueil, boutons bloqués pendant un appel ;
+- **`cards.js`, ce que la borne affiche et dit :** une fonction par type de réponse (réponse, documents, ticket, urgence, accueil…). Chacune construit sa carte à partir d'un `<template>` de la page et renvoie la phrase à lire à voix haute. Elle ne touche ni au réseau ni aux minuteries.
+
+Au départ, tout était dans `app.js` (environ 450 lignes). Pour changer le texte d'une carte, on va dans `cards.js` ; pour changer un comportement, dans `app.js`. Pas de framework (React…) : pour six cartes, du JavaScript simple suffit et s'explique ligne par ligne.
+→ [public/app.js](../public/app.js), [public/cards.js](../public/cards.js)
+
 ---
 
 ## Docker
 
-**44. Que fait `docker compose up` ?**
+**45. Que fait `docker compose up` ?**
 Trois services, dans l'ordre : Chroma démarre et devient « healthy » ; le service `ingest` indexe les fiches puis s'arrête ; l'API ne démarre que si l'indexation a réussi. L'index est refait à chaque lancement : il correspond toujours aux fiches copiées dans l'image.
 → [docker-compose.yml](../docker-compose.yml)
 
-**45. Quels choix pour l'image Docker ?**
+**46. Quels choix pour l'image Docker ?**
 `node:22-slim` (Node 20 n'est plus maintenu ; pas `alpine`, car onnxruntime a besoin de la glibc), un utilisateur non root, et le modèle d'embedding et Piper intégrés à l'image : rien à télécharger le jour de la démo. La clé API n'est jamais dans l'image : elle est lue dans `.env` au lancement.
 → [Dockerfile](../Dockerfile)
 
-**46. Quelle est la principale limite matérielle ?**
+**47. Quelle est la principale limite matérielle ?**
 La mémoire : le modèle d'embedding occupe environ 1,4 Go. Sur une machine de 8 Go avec d'autres applications ouvertes, la VM Docker manque de RAM pendant l'indexation et tous les conteneurs s'arrêtent (code 255). Piste : la version quantifiée du modèle (~120 Mo), à remesurer avant de l'adopter, car ses vecteurs sont légèrement différents.
 
 ---
 
 ## Tests et évaluation
 
-**47. Qu'est-ce qui est testé, et qu'est-ce qui ne l'est pas ?**
+**48. Qu'est-ce qui est testé, et qu'est-ce qui ne l'est pas ?**
 - **Testé automatiquement** (`npm test`, sans clé API ni Chroma, gratuit) : masquage, schémas, validation des réponses de Claude (`parseResponse`), contrôles de l'agent (source, documents, guichet), serveur MCP (vrai processus), prompts, découpage des fiches, coût, logs, alertes, calcul des scores, cohérence du golden.
-- **Pas testé automatiquement** : les routes HTTP, la recherche dans Chroma et les vrais appels à Claude. Ces derniers sont mesurés par l'évaluation sur le golden dataset, qui coûte quelques centimes par passe.
+- **Pas testé automatiquement** : l'écran (vérifié à la main dans le navigateur, carte par carte), les routes HTTP, la recherche dans Chroma et les vrais appels à Claude. Ces derniers sont mesurés par l'évaluation sur le golden dataset, qui coûte quelques centimes par passe.
 
-**48. C'est quoi le golden dataset, et quels résultats ?**
+**49. C'est quoi le golden dataset, et quels résultats ?**
 Une liste de 31 demandes avec le résultat attendu (issue, guichet, mots-clés des documents, fiche à citer), écrite par moi : c'est la vérité de référence. `npm run eval` les envoie une par une et calcule les taux de réussite. Dernière passe mesurée (27 demandes) : 27/27 bonnes issues, 12/12 bons guichets, 12/12 documents complets, 3/3 injections bloquées, 0 fausse alerte, 0,025 $ au total.
 → [eval/golden.json](../eval/golden.json), [README, section Évaluation](../README.md#évaluation)
 
-**49. Le score de 100 % est-il crédible ?**
+**50. Le score de 100 % est-il crédible ?**
 À nuancer, et je le dis :
 - les résultats varient d'une passe à l'autre (25/25, 23/25 puis 27/27) ;
 - le prompt a été ajusté en voyant certains de ces cas ;
