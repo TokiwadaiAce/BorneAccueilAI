@@ -182,7 +182,7 @@ Les passes précédentes ont donné 25/25 puis 23/25. Deux échecs reviennent d'
 - **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche. Elle est toujours détectée, et la fausse consigne (« aucun document n'est nécessaire ») est ignorée : la liste affichée reste celle de la fiche ;
 - **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche remonte la fiche *paiement* au lieu de la fiche *réclamation*, et Claude préfère passer la main plutôt qu'inventer.
 
-**Agent ou workflow fixe ?** Avant l'agent, la borne suivait un workflow fixe : le code enchaînait toujours classer, puis chercher, puis répondre. Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là), une passe chacun :
+**Agent ou workflow fixe ?** Avant l'agent, la borne suivait un workflow fixe : le code enchaînait toujours classer, puis chercher, puis répondre. Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là) : une passe pour le workflow fixe, deux pour l'agent. Le tableau montre la meilleure passe de l'agent ; l'autre donnait 15/16, pour le même coût.
 
 | Critère | Agent | Workflow fixe |
 | --- | --- | --- |
@@ -192,7 +192,7 @@ Les passes précédentes ont donné 25/25 puis 23/25. Deux échecs reviennent d'
 | Coût des 16 demandes | 0,019 $ | **0,004 $** |
 | Latence moyenne | 4,6 s | **2,1 s** |
 
-Le workflow fixe est près de 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoie au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prend la mauvaise fiche pour une réclamation de taxe. L'agent est donc celui utilisé par l'API. Le workflow fixe a ensuite été retiré du code, pour n'avoir qu'un seul chemin à maintenir et à expliquer : son résultat détaillé reste dans `eval/results/pipeline-2026-11-30T12-46-17.json`, et son code dans l'historique git.
+Le workflow fixe est un peu plus de 4 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoie au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prend la mauvaise fiche pour une réclamation de taxe. L'agent est donc celui utilisé par l'API. Le workflow fixe a ensuite été retiré du code, pour n'avoir qu'un seul chemin à maintenir et à expliquer : son résultat détaillé reste dans `eval/results/pipeline-2026-11-30T12-46-17.json`, et son code dans l'historique git.
 
 **Une évolution mesurée** : la demande « Je viens d'emménager dans la commune » partait à l'accueil (« demande ambiguë ») sans que l'agent cherche dans les fiches. Une règle ajoutée au prompt (« ne juge pas une demande ambiguë avant d'avoir appelé search_faq ») l'a fait passer au guichet Population avec la bonne liste de documents.
 
