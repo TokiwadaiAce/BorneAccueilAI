@@ -57,7 +57,7 @@ function answerCard(answer, source) {
 }
 
 /**
- * Démarche, étape 1 : montre les documents à apporter. Le ticket n'est demandé que si le citoyen
+ * Démarche, étape 1 : montre les documents à apporter, et l'attente du guichet si elle est connue. Le ticket n'est demandé que si le citoyen
  * confirme les avoir : sinon il prendrait une place dans la file pour rien.
  * @param {any} body
  * @param {Services} services
@@ -78,6 +78,14 @@ function documentsCard(body, services, actions) {
   }
   fill(card, '.source span', withoutProtocol(body.source));
 
+  // L'attente n'est connue que si l'assistant a consulté la file du guichet. Sans elle, la ligne
+  // reste cachée : mieux vaut ne rien annoncer qu'un chiffre inventé.
+  const wait = typeof body.attenteEstimeeMinutes === 'number' ? describeWait(body.attenteEstimeeMinutes) : null;
+  if (wait) {
+    fill(card, '.wait', wait);
+    /** @type {HTMLElement} */ (card.querySelector('.wait')).hidden = false;
+  }
+
   // Le motif est limité à 200 caractères par l'API (comme l'outil assign_counter).
   card.querySelector('.take-ticket')?.addEventListener('click', () => actions.onTakeTicket(guichet, motif.slice(0, 200)));
   card.querySelector('.back-home')?.addEventListener('click', actions.onBack);
@@ -87,7 +95,8 @@ function documentsCard(body, services, actions) {
     documents.length === 0
       ? `Pour cette démarche au guichet ${counter.nom}, aucun document particulier n'est nécessaire. Vous pouvez prendre votre ticket.`
       : `Pour cette démarche au guichet ${counter.nom}, vous aurez besoin de : ${joinWithAnd(documents)}. Si vous les avez, vous pouvez prendre votre ticket.`;
-  return { card, speech };
+  // Le citoyen entend l'attente avant de décider de prendre son ticket.
+  return { card, speech: wait ? `${speech} ${wait}.` : speech };
 }
 
 /**
