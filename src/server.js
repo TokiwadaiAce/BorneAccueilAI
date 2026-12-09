@@ -71,7 +71,8 @@ app.post('/demande', async (req, res) => {
       latencyMs,
     });
   } catch (error) {
-    // Claude, Chroma ou le serveur MCP n'a pas répondu (panne, clé invalide…), même après les relances du SDK.
+    // Claude ou le serveur MCP n'a pas répondu (panne, clé invalide, délai dépassé…), même après les relances du SDK.
+    // Chroma arrêté ne passe pas par ici : l'outil search_faq renvoie une erreur à Claude, qui oriente vers l'accueil.
     await logRequest({
       model: MODEL,
       // Suivi des coûts : une panne en cours de route a déjà consommé des tokens. AgentError
