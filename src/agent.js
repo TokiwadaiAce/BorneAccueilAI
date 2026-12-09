@@ -100,6 +100,7 @@ async function connectToMcpServer() {
     mcp,
     // assign_counter n'est pas proposé à Claude : le ticket n'est délivré qu'après confirmation
     // du citoyen ("J'ai les documents"), par le code (requestTicket), pas par l'IA.
+    // Cette liste sert aussi de contrôle dans runAgent : un outil qui n'y est pas n'est jamais exécuté.
     // Format attendu par l'API Anthropic : MCP appelle "inputSchema" ce qu'elle appelle "input_schema".
     tools: tools
       .filter((t) => t.name !== 'assign_counter')
@@ -193,7 +194,13 @@ export async function runAgent(demande) {
       const toolResults = [];
       for (const block of response.content) {
         if (block.type !== 'tool_use') continue;
-        const output = await runTool(mcp, block);
+        // On n'exécute que les outils proposés à Claude. Ne pas lui montrer assign_counter ne suffit pas :
+        // s'il le demande quand même (un citoyen peut lui souffler le nom), le serveur MCP, lui, l'accepterait.
+        // Le refus est renvoyé à Claude comme une erreur d'outil, et affiché par le console.error ci-dessous.
+        const isOffered = tools.some((tool) => tool.name === block.name);
+        const output = isOffered
+          ? await runTool(mcp, block)
+          : { text: `Outil non autorisé : ${block.name}`, isError: true };
         if (output.isError) {
           // Claude reçoit l'erreur et renvoie vers l'accueil ; sans cette ligne, la panne
           // (ex : index Chroma absent) ne serait visible nulle part côté serveur.
