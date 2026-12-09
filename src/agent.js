@@ -16,7 +16,8 @@ import { collectAlerts } from './alerts.js';
 import { extractRequiredDocuments } from './rag/chunks.js';
 
 // Au-delà, on arrête : un agent qui tourne en boucle coûte de l'argent pour rien.
-// Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre).
+// Une demande normale en prend 2 (chercher dans les fiches, puis répondre), parfois 3 (deux recherches),
+// ou 1 seul quand Claude répond sans chercher. Le ticket n'est pas un tour : il est délivré par le code.
 const MAX_TURNS = 5;
 
 // Temps maximum pour traiter une demande entière, tous tours compris. Sans lui, le SDK attend
@@ -112,7 +113,7 @@ async function connectToMcpServer() {
  * Délivre un ticket avec l'outil assign_counter du serveur MCP, sans passer par Claude.
  * Appelé quand le citoyen confirme avoir ses documents : aucun appel payant, réponse immédiate.
  * @param {string} guichet - identifiant déjà validé par TicketRequestSchema (ex : "population")
- * @param {string} motif - affiché sur le ticket et dans les logs du serveur MCP
+ * @param {string} motif - demandé par l'outil ; ni affiché sur le ticket ni enregistré dans les logs (RGPD)
  */
 export async function requestTicket(guichet, motif) {
   const { mcp } = await getConnection();
