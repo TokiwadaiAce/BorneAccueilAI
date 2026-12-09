@@ -53,6 +53,10 @@ services:
       interval: 2s
       timeout: 2s
       retries: 15
+    # Comme l'API : relancé automatiquement après un arrêt de Docker (redémarrage, manque de mémoire).
+    # Sans cette ligne, l'API revenait seule, sans Chroma, et toutes les demandes partaient à l'accueil.
+    # Pas besoin de réindexer : l'index est gardé dans le volume chroma-data.
+    restart: unless-stopped
 
 volumes:
   chroma-data:
