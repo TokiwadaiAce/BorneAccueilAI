@@ -170,7 +170,7 @@ async function takeTicket(guichet, motif) {
   clearTimeout(resetTimer);
   stopSpeaking();
   // Boutons désactivés pendant l'appel : un double clic ne doit pas délivrer deux tickets.
-  for (const button of resultBox.querySelectorAll('button')) button.disabled = true;
+  setCardButtonsDisabled(true);
   // "Nouvelle demande" aussi : sinon le ticket arriverait après la remise à zéro, et son numéro
   // serait affiché et annoncé au citoyen suivant.
   restartButton.disabled = true;
@@ -194,10 +194,21 @@ async function takeTicket(guichet, motif) {
   } catch {
     showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
   } finally {
+    // Après un échec, la carte des documents est toujours là : le citoyen doit pouvoir réessayer
+    // ou revenir à l'accueil. Après un succès, elle a été remplacée par le ticket, qui n'a pas de bouton.
+    setCardButtonsDisabled(false);
     restartButton.disabled = false;
     restartInactivityTimer();
     fitToScreen();
   }
+}
+
+/**
+ * Active ou désactive les boutons de la carte affichée ("J'ai les documents", "Retour à l'accueil").
+ * @param {boolean} disabled
+ */
+function setCardButtonsDisabled(disabled) {
+  for (const button of resultBox.querySelectorAll('button')) button.disabled = disabled;
 }
 
 /**
