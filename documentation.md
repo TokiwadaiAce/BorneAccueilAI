@@ -505,7 +505,7 @@ Oui au sens technique : c'est Claude qui décide s'il appelle un outil, lequel e
 La mesure était faite : l'agent a eu 16/16 bonnes issues contre 13/16, pour un coût 5 fois plus élevé. Garder le workflow, c'était deux prompts, deux façons de gérer une erreur et environ 300 lignes que la borne n'utilisait pas, mais que je devais pouvoir expliquer. Le résultat de sa passe reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
 
 **58. Que se passe-t-il si Anthropic est en panne le jour de la démo ?**
-Le SDK relance 2 fois, puis l'API renvoie 503 et l'écran affiche « adressez-vous à l'accueil ». La borne ne reste jamais bloquée (abandon après 30 s côté écran). Pour la démo, prévoir une vidéo de secours.
+Le SDK relance 2 fois, puis l'API renvoie 503 et l'écran affiche « adressez-vous à l'accueil ». La borne ne reste jamais bloquée : le serveur abandonne une demande après 25 s (et journalise ce qu'elle a déjà coûté), l'écran après 30 s. Pour la démo, prévoir une vidéo de secours.
 
 **59. Combien de bornes ton système peut-il servir ?**
 Une seule en l'état : le compteur de tickets est en mémoire dans le serveur MCP. Les appels à Claude, eux, supportent plusieurs demandes en parallèle. Pour plusieurs bornes : un compteur partagé dans une base de données et une seule API.

@@ -196,7 +196,7 @@ La ligne part dans la console du serveur, et le citoyen reçoit quand même sa r
 ## API et écran
 
 **38. Que renvoie l'API si Claude ou Chroma est en panne ?**
-Le SDK relance déjà 2 fois. Si ça échoue encore, l'API renvoie 503 et le message « adressez-vous à l'accueil », et l'erreur est enregistrée dans les logs. Côté écran, un appel qui dépasse 30 secondes est abandonné : la borne affiche le même message au lieu de rester bloquée.
+Le SDK relance déjà 2 fois. Si ça échoue encore, l'API renvoie 503 et le message « adressez-vous à l'accueil », et l'erreur est enregistrée dans les logs. Côté serveur, une demande entière a 25 secondes (sans cette limite, le SDK attend jusqu'à 10 minutes par appel) : passé ce délai, l'appel à Claude en cours est annulé et ce qui a déjà été consommé est enregistré dans les logs. Côté écran, un appel qui dépasse 30 secondes est abandonné : la borne affiche le même message au lieu de rester bloquée.
 → [src/server.js](../src/server.js), [public/app.js](../public/app.js)
 
 **39. Pourquoi `textContent` et pas `innerHTML` dans l'écran ?**
