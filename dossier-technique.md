@@ -262,7 +262,7 @@ Conventions : code en anglais (fichiers, fonctions, variables), commentaires et 
 | `get_queue_status` | Donne le nombre de personnes en attente et l'attente moyenne d'un guichet | L'agent |
 | `assign_counter` | Attribue un numéro de ticket et une attente estimée | Le programme seul, après confirmation du citoyen |
 
-Les paramètres de chaque outil sont validés (par exemple, seuls les 5 guichets existants sont acceptés). Le serveur MCP ne reçoit pas la clé de l'API du modèle.
+Les paramètres de chaque outil sont validés (par exemple, seuls les 5 guichets existants sont acceptés). L'agent ne peut exécuter que les deux outils qui lui sont proposés : s'il en demande un autre, le programme refuse. Le serveur MCP ne reçoit pas la clé de l'API du modèle.
 
 ### L'API
 

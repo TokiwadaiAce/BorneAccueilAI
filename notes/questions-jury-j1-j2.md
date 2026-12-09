@@ -74,7 +74,8 @@ Il expose les outils : `search_faq` (chercher dans les fiches), `get_queue_statu
 
 **14. Pourquoi l'agent n'a-t-il pas accès à `assign_counter` ?**
 Le ticket n'est délivré qu'après un clic du citoyen (« J'ai les documents »), par le code et sans appel à Claude. Le citoyen ne prend pas une place dans la file pour rien, ça ne coûte rien, et une prompt injection ne peut pas obtenir de ticket.
-→ `requestTicket` dans [src/agent.js](../src/agent.js)
+Deux protections dans le code : l'outil n'est pas dans la liste envoyée à Claude, et la boucle refuse d'exécuter un outil qui n'est pas dans cette liste (« Outil non autorisé »). Sans la seconde, Claude aurait pu le demander quand même, par exemple si un citoyen lui en donnait le nom. Vérifié avec un faux Claude local : le ticket était délivré avant, il est refusé maintenant.
+→ `requestTicket` et la boucle de `runAgent` dans [src/agent.js](../src/agent.js)
 
 ---
 
