@@ -2,6 +2,7 @@
 // Indexation des fiches démarches dans Chroma. Lancement : npm run ingest
 // À relancer après chaque modification d'une fiche dans data/faq/.
 import { readdirSync, readFileSync } from 'node:fs';
+import { ChromaNotFoundError } from 'chromadb';
 import { buildChunks } from './chunks.js';
 import { COLLECTION_NAME, createChromaClient, createFaqCollection } from './chroma.js';
 import { embeddingFunction } from './embedding.js';
@@ -27,8 +28,10 @@ const client = createChromaClient();
 // une fiche supprimée ou une section renommée ne laisse ainsi aucun passage fantôme.
 try {
   await client.deleteCollection({ name: COLLECTION_NAME });
-} catch {
+} catch (error) {
   // La collection n'existait pas encore (premier lancement) : rien à supprimer.
+  // Toute autre erreur (Chroma arrêté…) doit s'afficher telle quelle, pas être avalée ici.
+  if (!(error instanceof ChromaNotFoundError)) throw error;
 }
 const collection = await createFaqCollection(client);
 
