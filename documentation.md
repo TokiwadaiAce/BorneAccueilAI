@@ -49,7 +49,7 @@ Les autres documents restent la référence pour leur sujet :
 
 **Le périmètre.** Ville fictive (Blancherive), données inspirées de namur.be : 5 guichets, 20 fiches démarches, files d'attente simulées. Français uniquement.
 
-**L'état.** Terminé : API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, écran tactile avec la voix. 91 tests unitaires passent (`npm test`).
+**L'état.** Terminé : API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, écran tactile avec la voix. 94 tests unitaires passent (`npm test`).
 
 **Les éléments obligatoires de la grille**, et où les trouver :
 
@@ -163,7 +163,7 @@ Pour chaque technologie : ce qu'elle fait dans le projet, pourquoi elle a été 
 
 | Technologie | Rôle | Pourquoi | Écarté |
 | --- | --- | --- | --- |
-| **`node:test`** | 91 tests unitaires (`npm test`) | Intégré à Node, aucune dépendance | Jest, Vitest : une dépendance de plus |
+| **`node:test`** | 94 tests unitaires (`npm test`) | Intégré à Node, aucune dépendance | Jest, Vitest : une dépendance de plus |
 | **Golden dataset** + script d'évaluation | Mesure la qualité des réponses de Claude sur 31 demandes | Les tests unitaires ne peuvent pas juger un LLM : il faut des cas réels avec le résultat attendu | – |
 | **Docker + Docker Compose** | 3 services : `chroma`, `ingest`, `api` | `docker compose up -d --build` lance tout, dans le bon ordre, sur n'importe quel PC | Installation à la main de Chroma, Piper, Node |
 | **JSON Lines** (`logs/requests.log`) | Une ligne JSON par demande | On ajoute à la fin sans relire le fichier ; facile à additionner | Base de données : trop lourd. Tableau JSON : à réécrire à chaque demande |
@@ -254,7 +254,7 @@ Ces explications sont celles à donner à l'oral, avec l'endroit du projet où l
 | `eval/golden.json` | 31 demandes avec le résultat attendu |
 | `eval/run-eval.js` | Envoie chaque demande à l'agent, affiche les scores, enregistre la passe dans `eval/results/` |
 | `eval/score.js` | Règles de notation, en fonctions pures testées |
-| `test/*.test.js` | 12 fichiers, 91 tests (détail en section 8) |
+| `test/*.test.js` | 12 fichiers, 94 tests (détail en section 8) |
 | `scripts/hello-claude.js` | Vérifie la clé API : un appel, ses tokens et son coût (`npm run hello`) |
 
 ### Docker
@@ -339,7 +339,7 @@ Des **alertes** (codes dans les logs : `chevrons_retires`, `donnee_masquee:<TYPE
 
 ### Tests unitaires : `npm test`
 
-91 tests, environ 5 secondes, **sans clé API, sans Chroma, sans coût**.
+94 tests, environ 5 secondes, **sans clé API, sans Chroma, sans coût**.
 
 | Fichier | Ce qui est vérifié |
 | --- | --- |
@@ -443,7 +443,7 @@ En relisant tout le code pour cette documentation, j'avais relevé six écarts e
 1. **Commentaire périmé sur les tours de l'agent** (`src/agent.js`, au-dessus de `MAX_TURNS`) : corrigé. Une demande prend le plus souvent 2 tours (chercher, répondre), parfois 1 ou 3 ; le ticket n'en fait pas partie.
 2. **Tentative de manipulation** : choix fait et écrit. Une manipulation détectée est refusée (« Utilisation non autorisée »), même mêlée à une vraie demande, et passe avant l'issue choisie par Claude. Le README disait « renvoi vers l'accueil » : corrigé.
 3. **Le champ `confiance`** : il n'était lu nulle part. Il est maintenant écrit dans `logs/requests.log`, sans rien décider. Prochaine étape : regarder s'il distingue vraiment les bonnes réponses des mauvaises, avant d'envisager un seuil (exemple : en dessous de 0,6, renvoi à l'accueil).
-4. **`get_queue_status` est proposé à l'agent mais ne sert à rien dans la réponse finale** : encore ouvert. Décision prise : le code l'appellera pour afficher l'attente sur la carte des documents, avant la prise du ticket.
+4. **`get_queue_status` ne servait à rien dans la réponse finale** : corrigé. Pour une démarche, le prompt demande à Claude de consulter la file du guichet ; le code retient ce que l'outil a répondu et la carte des documents affiche l'attente avant la prise du ticket. Le chiffre vient de l'outil, jamais du texte de Claude ; s'il n'a pas consulté la file, rien n'est affiché. Reste à mesurer avec l'évaluation combien de fois Claude fait cet appel, et ce qu'il coûte en temps.
 5. **`attempts` et `claudeCalls`** avaient toujours la même valeur : corrigé, seul `claudeCalls` reste dans les logs.
 6. **Relancer `npm run eval`** (~0,03 $) pour mesurer les 31 demandes et le critère « bonne fiche citée », puis mettre à jour le tableau du README : encore à faire.
 

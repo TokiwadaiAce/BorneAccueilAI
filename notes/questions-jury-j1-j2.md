@@ -69,7 +69,7 @@ Au plus 5 tours (`MAX_TURNS`) ; une demande normale en prend 1 ou 2. Testé avec
 → [src/agent.js](../src/agent.js)
 
 **13. À quoi sert le serveur MCP, et pourquoi en stdio ?**
-Il expose les outils : `search_faq` (chercher dans les fiches), `get_queue_status` (état d'une file), `assign_counter` (ticket). C'est la seule porte d'entrée vers les données : l'agent ne lit jamais un fichier lui-même. Stdio, parce que le serveur tourne sur la même machine, lancé par l'API : pas de port réseau à ouvrir ni à protéger. Il ne reçoit pas la clé API.
+Il expose les outils : `search_faq` (chercher dans les fiches), `get_queue_status` (état d'une file, dont l'attente affichée avant la prise du ticket), `assign_counter` (ticket). C'est la seule porte d'entrée vers les données : l'agent ne lit jamais un fichier lui-même. Stdio, parce que le serveur tourne sur la même machine, lancé par l'API : pas de port réseau à ouvrir ni à protéger. Il ne reçoit pas la clé API.
 → [src/mcp/server.js](../src/mcp/server.js)
 
 **14. Pourquoi l'agent n'a-t-il pas accès à `assign_counter` ?**

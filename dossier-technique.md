@@ -190,7 +190,7 @@ flowchart TB
 
 | Technologie | Rôle | Pourquoi ce choix |
 | --- | --- | --- |
-| **`node:test`** | 91 tests unitaires | Intégré à Node, aucune dépendance |
+| **`node:test`** | 94 tests unitaires | Intégré à Node, aucune dépendance |
 | **Golden dataset** | Mesure de la qualité des réponses du modèle | Un modèle de langage se mesure sur des cas réels, il ne se teste pas comme du code classique |
 | **Docker Compose** | Lancement de Chroma, de l'indexation et de l'API, dans l'ordre | Une seule commande, sur n'importe quel ordinateur |
 | **Journaux JSON Lines** | Une ligne par demande | Ajout en fin de fichier, lecture et calcul des coûts faciles |
@@ -259,7 +259,7 @@ Conventions : code en anglais (fichiers, fonctions, variables), commentaires et 
 | Outil | Rôle | Utilisé par |
 | --- | --- | --- |
 | `search_faq` | Cherche dans les fiches et renvoie jusqu'à 3 fiches complètes, avec leur URL | L'agent |
-| `get_queue_status` | Donne le nombre de personnes en attente et l'attente moyenne d'un guichet | L'agent |
+| `get_queue_status` | Donne le nombre de personnes en attente et l'attente moyenne d'un guichet. L'attente est affichée au citoyen avant qu'il prenne son ticket | L'agent |
 | `assign_counter` | Attribue un numéro de ticket et une attente estimée | Le programme seul, après confirmation du citoyen |
 
 Les paramètres de chaque outil sont validés (par exemple, seuls les 5 guichets existants sont acceptés). L'agent ne peut exécuter que les deux outils qui lui sont proposés : s'il en demande un autre, le programme refuse. Le serveur MCP ne reçoit pas la clé de l'API du modèle.
@@ -362,7 +362,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 
 ### Tests unitaires
 
-**91 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
+**94 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
 
 - le masquage des données personnelles, avec de nombreux formats ;
 - la validation des requêtes et des réponses du modèle (réponse coupée, texte non JSON, règle de cohérence non respectée) ;
@@ -512,7 +512,7 @@ La borne est ensuite accessible sur <http://localhost:3000>. Le détail (dévelo
 
 | Commande | Rôle |
 | --- | --- |
-| `npm test` | Lance les 91 tests unitaires (gratuit) |
+| `npm test` | Lance les 94 tests unitaires (gratuit) |
 | `npm run eval` | Évalue l'agent sur le golden dataset (environ 0,03 $) |
 | `npm run ingest` | Réindexe les fiches après une modification |
 

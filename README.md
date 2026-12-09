@@ -109,10 +109,10 @@ flowchart TB
 1. `server.js` valide le corps de la requête avec Zod (texte de 1 à 500 caractères).
 2. `pii.js` masque les données personnelles (registre national, carte d'identité, IBAN, email, téléphone) **avant** tout envoi à Claude.
 3. `prompt.js` place la demande entre balises `<demande_citoyen>`, chevrons retirés : c'est une donnée, jamais une instruction.
-4. L'agent (`agent.js`) laisse Claude choisir ses outils, exposés par le serveur MCP (`src/mcp/server.js`) : chercher dans les fiches (`search_faq`), consulter une file (`get_queue_status`). Limite : 5 tours.
+4. L'agent (`agent.js`) laisse Claude choisir ses outils, exposés par le serveur MCP (`src/mcp/server.js`) : chercher dans les fiches (`search_faq`), consulter la file d'un guichet (`get_queue_status`). Limite : 5 tours. L'attente affichée ensuite au citoyen est relue par le code dans la réponse de cet outil, comme la source et les documents le sont dans celle de `search_faq`.
 5. La réponse finale est imposée au format JSON par l'API et **revalidée par Zod**. Puis `finalizeResult` applique nos propres contrôles : une réponse ou une démarche doit citer une fiche réellement renvoyée par `search_faq`. Sinon, la demande part à l'accueil.
 6. `server.js` écrit une ligne de log (coût, latence, décision, alertes), **jamais le texte de la demande**, et renvoie la réponse.
-7. Pour une démarche, l'écran montre les documents à présenter. Si le citoyen confirme les avoir, `POST /ticket` appelle directement l'outil `assign_counter` du serveur MCP (sans Claude, donc sans coût) et l'écran affiche le ticket et l'attente estimée.
+7. Pour une démarche, l'écran montre les documents à présenter et, si Claude a consulté la file, l'attente au guichet. Si le citoyen confirme les avoir, `POST /ticket` appelle directement l'outil `assign_counter` du serveur MCP (sans Claude, donc sans coût) et l'écran affiche le ticket et l'attente estimée.
 
 **Structure du dépôt :**
 
