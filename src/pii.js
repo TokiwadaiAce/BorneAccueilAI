@@ -54,7 +54,9 @@ const RULES = [
 /**
  * Remplace les données personnelles d'un texte par des étiquettes.
  * À appeler AVANT d'envoyer le texte au LLM : les données masquées ne quittent jamais la borne.
- * Limite connue : les noms et prénoms ne sont pas masqués.
+ * Limites connues : les noms, prénoms et adresses postales ne sont pas masqués, ni les numéros
+ * écrits en lettres ou les emails déguisés ("arobase"). À l'inverse, une date suivie d'un nombre
+ * ("01.02.2024 10h") peut être prise pour un téléphone.
  * @param {string} text
  * @returns {string}
  */

@@ -95,7 +95,7 @@ flowchart TB
 
 1. **Écran** (`public/app.js` et `public/cards.js`) : le citoyen parle (Web Speech API) ou écrit. Le texte part vers `POST /demande`.
 2. **Validation** (`src/server.js`) : Zod vérifie le corps de la requête (texte de 1 à 500 caractères). Sinon : erreur 400.
-3. **Masquage** (`src/pii.js`) : registre national, IBAN, email et téléphone sont remplacés par des étiquettes (`[EMAIL]`…). Rien de tout ça ne part chez Claude.
+3. **Masquage** (`src/pii.js`) : registre national, numéro de carte d'identité, IBAN, email et téléphone sont remplacés par des étiquettes (`[EMAIL]`…). Rien de tout ça ne part chez Claude.
 4. **Balisage** (`src/prompt.js`) : la demande est placée entre `<demande_citoyen>` et `</demande_citoyen>`, chevrons retirés. C'est une donnée, jamais une instruction.
 5. **Boucle de l'agent** (`src/agent.js`) : Claude reçoit le prompt système, la demande et la liste des outils. S'il demande un outil (`search_faq` le plus souvent), le code l'exécute via le serveur MCP et lui renvoie le résultat. Au plus 5 tours.
 6. **Réponse finale** : un JSON dont le format est imposé par l'API (sorties structurées), puis **revalidé par Zod**.
@@ -224,7 +224,7 @@ Ces explications sont celles à donner à l'oral, avec l'endroit du projet où l
 | `llm.js` | Client Anthropic partagé, modèle utilisé, `parseResponse` (refuse une réponse coupée, un texte non JSON ou un JSON non conforme) | Refuse de démarrer si le modèle du `.env` n'a pas de prix connu |
 | `schemas.js` | Tous les schémas Zod : classification, réponse de l'agent, requêtes HTTP, ticket, `services.json`, `queues.json`, en-tête des fiches, golden dataset | Les `.describe()` sont envoyés à Claude. La règle « issue guichet ⇒ guichet rempli » est un `.refine()` que seul notre code vérifie |
 | `prompt.js` | Prompt système de l'agent, six exemples, `wrapCitizenRequest` | Liste des guichets générée depuis les données. Chevrons retirés de la demande |
-| `pii.js` | Masque IBAN, email, registre national, téléphone ; renvoie aussi les **types** masqués | Ordre des règles : du plus précis au plus large (le téléphone en dernier) |
+| `pii.js` | Masque IBAN, email, registre national, carte d'identité, téléphone ; renvoie aussi les **types** masqués | Ordre des règles : du plus précis au plus large (le téléphone en dernier) |
 | `alerts.js` | Calcule les codes d'alerte d'une demande | Détecte sans bloquer. Jamais le texte de la demande |
 | `cost.js` | Prix par million de tokens, calcul du coût | Lève une erreur pour un modèle inconnu plutôt que de journaliser 0 $ |
 | `logger.js` | Ajoute une ligne JSON horodatée à `logs/requests.log` | Ne lève jamais d'erreur : si l'écriture échoue, la ligne part dans la console et le citoyen reçoit quand même sa réponse |
@@ -324,7 +324,7 @@ Des **alertes** (codes dans les logs : `chevrons_retires`, `donnee_masquee:<TYPE
 - **Information** : l'écran demande de ne pas en donner ; s'il en a masqué, il le dit (à l'écran et à voix haute) et vide la zone de texte.
 - **Aucune conservation** : pas d'historique, et les logs ne contiennent jamais le texte de la demande.
 - **Écran partagé** : retour à l'accueil après 60 s d'inactivité.
-- **Limites à dire soi-même** : les noms ne sont pas masqués ; les numéros écrits en lettres non plus ; la reconnaissance vocale envoie l'audio aux serveurs du navigateur ; Anthropic est un sous-traitant hors UE (à encadrer par contrat dans un vrai déploiement).
+- **Limites à dire soi-même** : les noms et les adresses postales ne sont pas masqués ; les numéros écrits en lettres non plus ; une date suivie d'un nombre (« 01.02.2024 10h ») peut être masquée à tort comme un téléphone ; la reconnaissance vocale envoie l'audio aux serveurs du navigateur ; Anthropic est un sous-traitant hors UE (à encadrer par contrat dans un vrai déploiement).
 
 ### AI Act
 

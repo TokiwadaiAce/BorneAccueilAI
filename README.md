@@ -106,7 +106,7 @@ flowchart TB
 **Trajet d'une demande :**
 
 1. `server.js` valide le corps de la requête avec Zod (texte de 1 à 500 caractères).
-2. `pii.js` masque les données personnelles (registre national, IBAN, email, téléphone) **avant** tout envoi à Claude.
+2. `pii.js` masque les données personnelles (registre national, carte d'identité, IBAN, email, téléphone) **avant** tout envoi à Claude.
 3. `prompt.js` place la demande entre balises `<demande_citoyen>`, chevrons retirés : c'est une donnée, jamais une instruction.
 4. L'agent (`agent.js`) laisse Claude choisir ses outils, exposés par le serveur MCP (`src/mcp/server.js`) : chercher dans les fiches (`search_faq`), consulter une file (`get_queue_status`). Limite : 5 tours.
 5. La réponse finale est imposée au format JSON par l'API et **revalidée par Zod**. Puis `finalizeResult` applique nos propres contrôles : une réponse ou une démarche doit citer une fiche réellement renvoyée par `search_faq`. Sinon, la demande part à l'accueil.
@@ -225,13 +225,13 @@ Ordre de grandeur avec Haiku : **~0,001 $ par demande** (en général 2 appels �
 
 ## RGPD
 
-- **Minimisation** : registre national, IBAN, email et téléphone sont masqués **avant** l'envoi à Claude ([src/pii.js](src/pii.js)). Seules des étiquettes comme `[EMAIL]` quittent la borne.
+- **Minimisation** : registre national, numéro de carte d'identité, IBAN, email et téléphone sont masqués **avant** l'envoi à Claude ([src/pii.js](src/pii.js)). Seules des étiquettes comme `[EMAIL]` quittent la borne.
 - **Information du citoyen** : l'écran demande en permanence de ne pas communiquer de données personnelles. Si la demande en contenait quand même, un avertissement (affiché et lu à voix haute) précise lesquelles ont été masquées, qu'elles n'ont pas été envoyées à l'assistant et qu'elles ne sont pas enregistrées. La zone de texte est vidée, pour qu'elles ne restent pas lisibles à l'écran. L'API ne renvoie à l'écran que les **types** masqués, jamais les données.
 - **Aucune conservation** : pas d'historique de conversation (chaque demande est indépendante), et les logs ne contiennent ni le texte de la demande ni les données masquées, seulement des mesures, la décision prise et des codes d'alerte.
 - **Écran partagé** : l'écran revient à l'accueil 60 secondes après une réponse (ou avec « Nouvelle demande ») : le citoyen suivant ne voit pas la demande du précédent.
 - **Sous-traitant hors UE** : le texte masqué est envoyé à l'API d'Anthropic. Dans un vrai déploiement, la commune devrait encadrer ce transfert (contrat de sous-traitance, garanties pour le transfert hors UE, politique de conservation du fournisseur).
 - **Voix** : la reconnaissance vocale de Chrome et d'Edge (Web Speech API) envoie l'audio aux serveurs du navigateur pour le transcrire. Le masquage n'intervient qu'après, sur le texte. C'est une limite à signaler, et la saisie au clavier reste toujours possible.
-- **Limite** : les noms et prénoms ne sont pas masqués (impossible de les reconnaître de façon fiable avec des motifs). C'est une des raisons pour lesquelles le texte n'est jamais enregistré.
+- **Limites** : les noms, prénoms et adresses postales ne sont pas masqués (impossible de les reconnaître de façon fiable avec des motifs). C'est une des raisons pour lesquelles le texte n'est jamais enregistré. À l'inverse, le motif du téléphone est large : une date suivie d'un nombre (« 01.02.2024 10h ») peut être masquée à tort. Dans le doute, la borne masque.
 
 ## AI Act
 

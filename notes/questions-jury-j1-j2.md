@@ -135,14 +135,16 @@ Une vraie demande au guichet tient en quelques phrases. La limite réduit le co�
 ## Données personnelles (RGPD)
 
 **26. Comment protèges-tu les données personnelles ?**
-`maskAndListPersonalData` remplace les IBAN, emails, numéros de registre national et de téléphone par des étiquettes (`[EMAIL]`…) **avant** tout envoi à Claude. Seuls les **types** masqués ressortent, pour prévenir le citoyen à l'écran. Les logs n'enregistrent jamais le texte de la demande.
+`maskAndListPersonalData` remplace les IBAN, emails, numéros de registre national, de carte d'identité et de téléphone par des étiquettes (`[EMAIL]`…) **avant** tout envoi à Claude. Seuls les **types** masqués ressortent, pour prévenir le citoyen à l'écran. Les logs n'enregistrent jamais le texte de la demande.
 → [src/pii.js](../src/pii.js), [src/logger.js](../src/logger.js)
 
 **27. Quelles sont les limites du masquage ?**
-- Les noms et prénoms ne sont pas masqués : impossible de les reconnaître de façon fiable avec des motifs.
+- Les noms, prénoms et adresses postales ne sont pas masqués : impossible de les reconnaître de façon fiable avec des motifs.
+- **Faux positifs assumés :** le motif du téléphone est large. Une date suivie d'un nombre (« RDV du 01.02.2024 10h ») ou une plage horaire écrite « 08.30 - 12.00 / 13.30 » peut être masquée à tort, et tout nombre de 12 chiffres est pris pour un numéro de carte d'identité. Dans le doute, la borne masque : perdre une date coûte moins cher que laisser partir un numéro.
 - Les numéros et emails **écrits en toutes lettres ou déguisés** ne sont pas masqués. Testé : « zéro quatre septante, douze, trente-quatre, cinquante-six » et « marie point dupont arobase gmail point com » partent en clair chez Claude.
 - C'est pour ça qu'on ne logge jamais le texte : le masquage ne peut pas tout attraper.
 - Corrigé depuis : les séparateurs variés (`85-07-30-033-28`, `85/07/30-033/28`, `BE68-5390-0754-7034`) sont masqués en entier, sous la bonne étiquette. Avant, la règle du téléphone n'en attrapait que la fin : « 85/ » ou « BE68-539 » partaient chez Claude, et l'écran parlait à tort d'un numéro de téléphone.
+- Corrigé aussi : un tiret entouré d'espaces (`85.07.30 - 033.28`, `0470 - 12 34 56`) et l'écriture `+32 (0)470 12 34 56` partaient en clair ; un numéro trop long laissait ses derniers chiffres derrière l'étiquette. Le numéro de carte d'identité (`591-1234567-89`) a maintenant sa propre règle.
 → [src/pii.js](../src/pii.js), [test/pii.test.js](../test/pii.test.js)
 
 **28. Pourquoi ne pas masquer aussi les numéros écrits en lettres et les emails déguisés ?**
