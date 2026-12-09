@@ -62,11 +62,20 @@ export function splitSections(body) {
  */
 export function buildChunks(fiche, content) {
   const { meta, body } = parseFrontMatter(content);
-  return splitSections(body).map(({ section, text }) => ({
+  const chunks = splitSections(body).map(({ section, text }) => ({
     id: `${fiche}#${toSlug(section)}`,
     document: `${meta.titre} – ${section}\n${text}`,
     metadata: { fiche, titre: meta.titre, guichet: meta.guichet, url: meta.url, section },
   }));
+
+  // Deux sections au même titre donnent deux passages au même identifiant, que Chroma refuse.
+  // On le dit ici, avec le nom de la fiche, plutôt que de laisser l'indexation échouer plus loin.
+  const ids = chunks.map((c) => c.id);
+  const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
+  if (duplicate) {
+    throw new Error(`Fiche ${fiche}.md : deux sections donnent le même identifiant "${duplicate}", renommer l'une des deux`);
+  }
+  return chunks;
 }
 
 /**
