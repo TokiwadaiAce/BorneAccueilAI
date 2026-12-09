@@ -207,7 +207,9 @@ export async function runAgent(demande) {
   } catch (error) {
     // Panne en cours de route (Claude surchargé, serveur MCP arrêté…) : les tours déjà faits
     // sont payés. L'erreur repart avec les mesures, pour que le serveur journalise le coût réel.
-    throw new AgentError(error, buildMeasures(usage, turns));
+    // Délai dépassé : le SDK dit seulement "Request was aborted", on écrit la vraie raison dans les logs.
+    const cause = deadline.aborted ? new Error(`Délai de ${AGENT_TIMEOUT_MS / 1000} s dépassé`) : error;
+    throw new AgentError(cause, buildMeasures(usage, turns));
   }
 
   return {
