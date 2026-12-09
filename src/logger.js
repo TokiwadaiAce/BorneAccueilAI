@@ -21,6 +21,7 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * @property {string[]} [alerts] - codes d'alerte de sécurité (alerts.js), jamais le texte de la demande
  * @property {string} [issue] - absent si la demande a échoué
  * @property {string | null} [guichet]
+ * @property {number} [confiance] - de 0 à 1, annoncée par Claude ; 0 si le code a remplacé sa réponse par le renvoi à l'accueil
  * @property {string} [error] - message d'erreur si la demande a échoué
  */
 

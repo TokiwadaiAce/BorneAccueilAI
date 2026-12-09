@@ -54,6 +54,9 @@ app.post('/demande', async (req, res) => {
       claudeCalls: result.claudeCalls,
       issue: result.classification.issue,
       guichet: result.classification.guichet,
+      // La confiance annoncée par Claude ne décide de rien : on la mesure d'abord, pour voir
+      // si elle distingue vraiment les bonnes réponses des mauvaises avant de fixer un seuil.
+      confiance: result.classification.confiance,
       source: result.source,
       alerts: result.alerts,
       ...(result.failed ? { error: 'Réponse de Claude invalide' } : {}),
