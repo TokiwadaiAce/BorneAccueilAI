@@ -185,13 +185,26 @@ export async function runAgent(demande) {
     alerts: collectAlerts({ request: demande, maskedTypes, classification: result?.classification ?? null }),
     // Types masqués (ex : ["EMAIL"]), jamais les données : l'écran prévient le citoyen.
     maskedTypes,
+    ...buildMeasures(usage, turns),
+    failed: result === null,
+  };
+}
+
+/**
+ * Ce qu'une demande a consommé : tokens, coût en dollars et nombre de tours de la boucle.
+ * Dans une fonction à part pour que le suivi des coûts soit calculé au même endroit,
+ * que la demande réussisse ou non.
+ * @param {{ input_tokens: number, output_tokens: number }} usage - tokens additionnés sur tous les tours
+ * @param {number} turns - nombre d'appels à Claude
+ */
+function buildMeasures(usage, turns) {
+  return {
     model: MODEL,
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
     cost: calculateCost(MODEL, usage),
     attempts: turns,
     claudeCalls: turns,
-    failed: result === null,
   };
 }
 
