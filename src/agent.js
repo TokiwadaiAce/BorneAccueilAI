@@ -16,7 +16,7 @@ import { collectAlerts } from './alerts.js';
 import { extractRequiredDocuments } from './rag/chunks.js';
 
 // Au-delà, on arrête : un agent qui tourne en boucle coûte de l'argent pour rien.
-// Une demande normale en prend 2 (chercher dans les fiches, puis répondre), parfois 3 (deux recherches),
+// Une demande normale en prend 2 (chercher dans les fiches et consulter la file, puis répondre), parfois 3,
 // ou 1 seul quand Claude répond sans chercher. Le ticket n'est pas un tour : il est délivré par le code.
 const MAX_TURNS = 5;
 
