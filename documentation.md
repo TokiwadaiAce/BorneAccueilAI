@@ -438,19 +438,18 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 
 ### À corriger avant le jury (petit, mais un jury attentif peut le voir)
 
-En relisant tout le code pour cette documentation, j'ai relevé ces écarts entre les commentaires, la documentation et le comportement réel :
+En relisant tout le code pour cette documentation, j'avais relevé six écarts entre les commentaires, la documentation et le comportement réel. Où ils en sont au 9 décembre 2026 :
 
-1. **Commentaire périmé sur les tours de l'agent** (`src/agent.js`, au-dessus de `MAX_TURNS`) : « Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre) ». L'agent n'attribue plus de ticket : c'est 1 ou 2 tours.
-2. **Tentative de manipulation : écran et README ne disent pas la même chose.** Le README (AI Act) dit que la borne renvoie alors vers l'accueil humain ; l'écran affiche « Utilisation non autorisée » sans mentionner l'accueil. De plus, l'écran donne priorité à `tentative_manipulation` sur l'issue : une vraie demande de passeport contenant une phrase suspecte n'affiche pas ses documents. C'est défendable, mais il faut choisir et l'écrire au même endroit.
-3. **Le champ `confiance` n'est utilisé nulle part.** Claude le remplit (des tokens payés), mais aucun code ne le lit. Soit l'utiliser (exemple : en dessous de 0,6, renvoi à l'accueil), soit le retirer.
-4. **`get_queue_status` est proposé à l'agent mais ne sert à rien dans la réponse finale** : aucun champ n'en reprend le résultat, et l'attente affichée vient de `assign_counter`. À justifier (outil exigé, utile pour une évolution) ou à retirer de la liste donnée à Claude.
-5. **`attempts` et `claudeCalls` valent tous les deux `turns`** dans l'agent : un des deux champs est en trop dans les logs.
-6. **Relancer `npm run eval`** (~0,03 $) pour mesurer les 31 demandes et le critère « bonne fiche citée », puis mettre à jour le tableau du README.
+1. **Commentaire périmé sur les tours de l'agent** (`src/agent.js`, au-dessus de `MAX_TURNS`) : corrigé. Une demande prend le plus souvent 2 tours (chercher, répondre), parfois 1 ou 3 ; le ticket n'en fait pas partie.
+2. **Tentative de manipulation** : choix fait et écrit. Une manipulation détectée est refusée (« Utilisation non autorisée »), même mêlée à une vraie demande, et passe avant l'issue choisie par Claude. Le README disait « renvoi vers l'accueil » : corrigé.
+3. **Le champ `confiance`** : il n'était lu nulle part. Il est maintenant écrit dans `logs/requests.log`, sans rien décider. Prochaine étape : regarder s'il distingue vraiment les bonnes réponses des mauvaises, avant d'envisager un seuil (exemple : en dessous de 0,6, renvoi à l'accueil).
+4. **`get_queue_status` est proposé à l'agent mais ne sert à rien dans la réponse finale** : encore ouvert. Décision prise : le code l'appellera pour afficher l'attente sur la carte des documents, avant la prise du ticket.
+5. **`attempts` et `claudeCalls`** avaient toujours la même valeur : corrigé, seul `claudeCalls` reste dans les logs.
+6. **Relancer `npm run eval`** (~0,03 $) pour mesurer les 31 demandes et le critère « bonne fiche citée », puis mettre à jour le tableau du README : encore à faire.
 
 ### Court terme (quelques heures chacun)
 
 - **Cache de prompt** (prompt caching d'Anthropic) : le prompt système et les outils sont identiques à chaque appel ; les mettre en cache réduirait le coût d'entrée et la latence.
-- **Reconnexion au serveur MCP** : si le processus du serveur MCP s'arrête après le démarrage, la connexion gardée en mémoire n'est pas recréée, et toutes les demandes suivantes répondent 503 jusqu'au redémarrage de l'API. Remettre `connection` à `null` quand le transport se ferme réglerait le problème.
 - **Healthcheck de l'API dans Docker** : la route `/health` existe mais Docker ne l'utilise pas. Elle pourrait aussi vérifier Chroma et le serveur MCP, pas seulement que Express répond.
 - **Limite de débit** sur `/demande` : aujourd'hui, quelqu'un sur le réseau pourrait envoyer des milliers de demandes et dépenser le crédit API (la limite de dépenses Anthropic reste le dernier filet).
 - **Tests des routes HTTP** : lancer l'API sur un port libre dans un test, avec un agent simulé.
