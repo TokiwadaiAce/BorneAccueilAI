@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { AgentResultSchema, AssignedTicketSchema, FaqSearchResultSchema } from './schemas.js';
+import { AgentResultSchema, AssignedTicketSchema, FaqSearchResultSchema, QueueStatusSchema } from './schemas.js';
 import { maskAndListPersonalData } from './pii.js';
 import { buildAgentSystemPrompt, wrapCitizenRequest } from './prompt.js';
 import { loadServices } from './data.js';
@@ -159,6 +159,11 @@ export async function runAgent(demande) {
    * @type {Map<string, import('./schemas.js').FoundSheet>}
    */
   const seenSheets = new Map();
+  /**
+   * Attente (en minutes) des guichets dont Claude a consulté la file avec get_queue_status.
+   * @type {Map<string, number>}
+   */
+  const seenWaits = new Map();
   /** @type {import('zod').infer<typeof AgentResultSchema> | null} */
   let result = null;
   let turns = 0;
@@ -208,6 +213,7 @@ export async function runAgent(demande) {
           console.error(`Outil ${block.name} en erreur :`, output.text);
         } else {
           rememberSheets(block.name, output.text, seenSheets);
+          rememberWait(block.name, output.text, seenWaits);
         }
         toolResults.push({
           type: 'tool_result',
@@ -226,8 +232,11 @@ export async function runAgent(demande) {
     throw new AgentError(cause, buildMeasures(usage, turns));
   }
 
+  const final = finalizeResult(result, seenSheets);
   return {
-    ...finalizeResult(result, seenSheets),
+    ...final,
+    // Comme la source et les documents, l'attente vient de l'outil, jamais du texte de Claude.
+    waitMinutes: findWaitMinutes(final.classification, seenWaits),
     // Calculées sur la réponse BRUTE de Claude : si finalizeResult la remplace par le repli,
     // un signalement de manipulation ne doit pas disparaître pour autant.
     alerts: collectAlerts({ request: demande, maskedTypes, classification: result?.classification ?? null }),
@@ -265,6 +274,31 @@ function rememberSheets(toolName, outputText, seenSheets) {
   if (toolName !== 'search_faq') return;
   // Ce que renvoie l'outil entre dans le programme : validé par Zod comme le reste.
   for (const sheet of FaqSearchResultSchema.parse(JSON.parse(outputText))) seenSheets.set(sheet.url, sheet);
+}
+
+/**
+ * Retient l'attente renvoyée par get_queue_status, par guichet.
+ * @param {string} toolName
+ * @param {string} outputText - JSON renvoyé par l'outil
+ * @param {Map<string, number>} seenWaits - complété avec l'attente du guichet consulté
+ */
+function rememberWait(toolName, outputText, seenWaits) {
+  if (toolName !== 'get_queue_status') return;
+  // Ce que renvoie l'outil entre dans le programme : validé par Zod comme le reste.
+  const status = QueueStatusSchema.parse(JSON.parse(outputText));
+  seenWaits.set(status.guichet, status.attenteMoyenneMinutes);
+}
+
+/**
+ * Attente à annoncer au citoyen avant qu'il prenne son ticket : celle du guichet retenu,
+ * et seulement si Claude a consulté sa file. Sinon null : l'écran n'affiche rien plutôt qu'un chiffre inventé.
+ * @param {import('./schemas.js').Classification} classification - après finalizeResult
+ * @param {Map<string, number>} seenWaits - attentes renvoyées par get_queue_status, par guichet
+ * @returns {number | null} en minutes
+ */
+export function findWaitMinutes(classification, seenWaits) {
+  if (classification.issue !== 'guichet' || classification.guichet === null) return null;
+  return seenWaits.get(classification.guichet) ?? null;
 }
 
 /**

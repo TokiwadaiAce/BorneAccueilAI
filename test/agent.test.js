@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AgentError, finalizeResult } from '../src/agent.js';
+import { AgentError, finalizeResult, findWaitMinutes } from '../src/agent.js';
 
 const URL_FICHE = 'https://www.blancherive.example/demarches/passeport';
 // Une fiche telle que search_faq la renvoie (contenu raccourci).
@@ -101,6 +101,25 @@ test("l'issue accueil ne garde pas de source", () => {
 });
 
 // Suivi des coûts : une demande qui échoue au 2e tour a déjà payé le 1er.
+// L'attente affichée vient de get_queue_status : Claude a pu consulter un autre guichet, ou aucun.
+const seenWaits = new Map([['population', 25]]);
+/** Classification d'une démarche pour un guichet donné. @param {string} guichet */
+const forCounter = (guichet) => ({ ...makeResult('guichet').classification, guichet });
+
+test("l'attente annoncée est celle du guichet retenu", () => {
+  assert.equal(findWaitMinutes(forCounter('population'), seenWaits), 25);
+});
+
+test("pas d'attente annoncée si Claude n'a pas consulté la file de ce guichet", () => {
+  assert.equal(findWaitMinutes(forCounter('taxes'), seenWaits), null);
+  assert.equal(findWaitMinutes(forCounter('population'), new Map()), null);
+});
+
+test("pas d'attente annoncée hors d'une démarche au guichet", () => {
+  assert.equal(findWaitMinutes(makeResult('resolu').classification, seenWaits), null);
+  assert.equal(findWaitMinutes(makeResult('accueil').classification, seenWaits), null);
+});
+
 test("une erreur de l'agent garde le message d'origine et ce qui a déjà été consommé", () => {
   const measures = {
     model: 'claude-haiku-5-5',

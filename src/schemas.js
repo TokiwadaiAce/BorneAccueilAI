@@ -96,6 +96,13 @@ export const AssignedTicketSchema = z.object({
   attenteEstimeeMinutes: z.number().min(0),
 });
 
+/** Ce que renvoie l'outil get_queue_status : validé par l'agent avant d'afficher l'attente au citoyen. */
+export const QueueStatusSchema = z.object({
+  guichet: z.enum(COUNTERS),
+  personnesEnAttente: z.number().int().min(0),
+  attenteMoyenneMinutes: z.number().min(0),
+});
+
 /**
  * Contenu de data/services.json : l'accueil humain et les guichets de Blancherive.
  * Validé au chargement : un fichier mal édité doit planter au démarrage, pas pendant une demande.
