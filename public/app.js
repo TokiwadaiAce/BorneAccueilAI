@@ -26,6 +26,17 @@ const PERSONAL_DATA_NAMES = {
   TELEPHONE: 'un numéro de téléphone',
 };
 
+// Message affiché selon le code d'erreur du micro (codes de la Web Speech API).
+// Pour ces pannes, répéter ne sert à rien : dire "je n'ai pas bien entendu" ferait
+// réessayer le citoyen en boucle. On l'oriente tout de suite vers le clavier.
+/** @type {Record<string, string>} */
+const MIC_ERROR_MESSAGES = {
+  'not-allowed': "Le micro n'est pas autorisé. Vous pouvez écrire votre demande.",
+  'service-not-allowed': "Le micro n'est pas autorisé. Vous pouvez écrire votre demande.",
+  'audio-capture': "Aucun micro n'a été trouvé. Vous pouvez écrire votre demande.",
+  network: 'La reconnaissance vocale est indisponible. Vous pouvez écrire votre demande.',
+};
+
 const form = /** @type {HTMLFormElement} */ (document.getElementById('form'));
 const input = /** @type {HTMLTextAreaElement} */ (document.getElementById('demande'));
 const sendButton = /** @type {HTMLButtonElement} */ (document.getElementById('send'));
@@ -91,10 +102,8 @@ function startListening() {
       if (stopListening) input.value = text;
     },
     onError: (code) => {
-      const message =
-        code === 'not-allowed'
-          ? "Le micro n'est pas autorisé. Vous pouvez écrire votre demande."
-          : "Je n'ai pas bien entendu. Réessayez ou écrivez votre demande.";
+      // Code inconnu ou "no-speech" (silence) : on invite simplement à réessayer.
+      const message = MIC_ERROR_MESSAGES[code] ?? "Je n'ai pas bien entendu. Réessayez ou écrivez votre demande.";
       showStatus(message, true);
     },
     onEnd: (text) => {
