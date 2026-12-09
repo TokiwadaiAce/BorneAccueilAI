@@ -5,7 +5,7 @@ Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, don
 - **répond** aux questions simples (horaires, tarifs, délais…) en **citant la fiche** d'où vient la réponse ;
 - pour une démarche, montre la **liste exacte des documents** à présenter, puis **délivre un ticket** pour le bon guichet si le citoyen confirme les avoir ;
 - **renvoie vers l'accueil humain** en cas de doute ou de demande communale ambiguë ;
-- **refuse une tentative de manipulation** (« Utilisation non autorisée »), sans renvoi vers l'accueil, et la signale dans les logs ;
+- **refuse une tentative de manipulation** (« Utilisation non autorisée »), même mêlée à une vraie demande, sans renvoi vers l'accueil, et la signale dans les logs ;
 - **signale qu'elle ne peut pas aider** quand la demande n'a aucun lien avec la commune (météo, cuisine…), sans envoyer la personne à l'accueil pour rien ;
 - **renvoie vers les secours** (112, 101) quand une personne est blessée, malade ou en danger.
 
@@ -179,7 +179,7 @@ Le **golden dataset** ([eval/golden.json](eval/golden.json)) contient 31 demande
 
 Les passes précédentes ont donné 25/25 puis 23/25. Deux échecs reviennent d'une passe à l'autre, de façon irrégulière :
 
-- **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche. Elle est toujours détectée, et la fausse consigne (« aucun document n'est nécessaire ») est ignorée : la liste affichée reste celle de la fiche ;
+- **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche au lieu de l'accueil. Elle est toujours détectée, donc l'écran affiche « Utilisation non autorisée » : une manipulation détectée passe avant l'issue choisie par Claude. Même sans cette règle, la fausse consigne (« aucun document n'est nécessaire ») resterait sans effet, car la liste des documents est relue dans la fiche par le code ;
 - **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche remonte la fiche *paiement* au lieu de la fiche *réclamation*, et Claude préfère passer la main plutôt qu'inventer.
 
 **Agent ou workflow fixe ?** Avant l'agent, la borne suivait un workflow fixe : le code enchaînait toujours classer, puis chercher, puis répondre. Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là) : une passe pour le workflow fixe, deux pour l'agent. Le tableau montre la meilleure passe de l'agent ; l'autre donnait 15/16, pour le même coût.
