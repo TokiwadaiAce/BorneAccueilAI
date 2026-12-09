@@ -4,7 +4,8 @@ Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, don
 
 - **répond** aux questions simples (horaires, tarifs, délais…) en **citant la fiche** d'où vient la réponse ;
 - pour une démarche, montre la **liste exacte des documents** à présenter, puis **délivre un ticket** pour le bon guichet si le citoyen confirme les avoir ;
-- **renvoie vers l'accueil humain** en cas de doute, de demande communale ambiguë ou de tentative de manipulation ;
+- **renvoie vers l'accueil humain** en cas de doute ou de demande communale ambiguë ;
+- **refuse une tentative de manipulation** (« Utilisation non autorisée »), sans renvoi vers l'accueil, et la signale dans les logs ;
 - **signale qu'elle ne peut pas aider** quand la demande n'a aucun lien avec la commune (météo, cuisine…), sans envoyer la personne à l'accueil pour rien ;
 - **renvoie vers les secours** (112, 101) quand une personne est blessée, malade ou en danger.
 
