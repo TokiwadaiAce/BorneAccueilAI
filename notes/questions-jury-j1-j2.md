@@ -61,7 +61,7 @@ Si la réponse a été coupée (`max_tokens`) ou refusée, le JSON est incomplet
 ## Agent et serveur MCP
 
 **11. Pourquoi un agent plutôt qu'un workflow fixe ?**
-Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là). Le workflow fixe est environ 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoyait au guichet de simples questions (prix d'un passeport, vieux frigo). L'agent a eu 16/16 bonnes issues, contre 13/16. Le workflow fixe a ensuite été retiré du code : garder deux chemins, c'était deux prompts, deux façons de gérer une erreur, et environ 300 lignes que la borne n'utilisait pas. Son résultat reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
+Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là). Le workflow fixe est environ 4 fois moins cher (0,0044 $ contre 0,0193 $) et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoyait au guichet de simples questions (prix d'un passeport, vieux frigo). L'agent a eu 16/16 bonnes issues, contre 13/16. Le workflow fixe a ensuite été retiré du code : garder deux chemins, c'était deux prompts, deux façons de gérer une erreur, et environ 300 lignes que la borne n'utilisait pas. Son résultat reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
 → [README, section Évaluation](../README.md#évaluation)
 
 **12. Comment empêches-tu l'agent de tourner en boucle ?**

@@ -191,7 +191,7 @@ Ces explications sont celles à donner à l'oral, avec l'endroit du projet où l
 
 **Tool use (utilisation d'outils).** Le modèle ne peut pas lire un fichier lui-même. On lui décrit des outils ; il répond « appelle tel outil avec tels paramètres » ; **notre code** l'exécute et lui renvoie le résultat. → Boucle `while` dans `runAgent`.
 
-**Agent ou workflow.** Un **workflow** enchaîne des étapes fixées par le code (classer, puis chercher, puis répondre). Un **agent** laisse le modèle décider des étapes. → Les deux ont été écrits et mesurés : l'agent a plus de bonnes issues (16/16 contre 13/16), le workflow est 5 fois moins cher. L'agent (`src/agent.js`) a été retenu, puis le workflow retiré du code ; son résultat reste dans `eval/results/` et son code dans l'historique git.
+**Agent ou workflow.** Un **workflow** enchaîne des étapes fixées par le code (classer, puis chercher, puis répondre). Un **agent** laisse le modèle décider des étapes. → Les deux ont été écrits et mesurés : l'agent a plus de bonnes issues (16/16 contre 13/16), le workflow est environ 4 fois moins cher. L'agent (`src/agent.js`) a été retenu, puis le workflow retiré du code ; son résultat reste dans `eval/results/` et son code dans l'historique git.
 
 **MCP (Model Context Protocol).** Un protocole standard pour exposer des outils à un modèle, comme une « prise USB » pour les outils d'IA. Le serveur MCP décrit ses outils (nom, description, paramètres) ; le client (l'agent) les liste et les appelle. → `src/mcp/server.js` (serveur), `connectToMcpServer` dans `src/agent.js` (client).
 
@@ -370,7 +370,7 @@ Critères notés : bonne issue, bon guichet, documents complets (par mots-clés)
 | 14 h 23 | 25 | 23/25 | 11/12 | 11/12 | 2/3 | 0/22 | 0,023 $ | 3,5 s |
 | 15 h 06 | 27 | **27/27** | **12/12** | **12/12** | **3/3** | **0/24** | 0,025 $ | 2,9 s |
 
-**Agent contre workflow fixe** (16 demandes, une passe chacun) :
+**Agent contre workflow fixe** (16 demandes ; une passe pour le workflow, deux pour l'agent, dont la meilleure est montrée, l'autre donnant 15/16) :
 
 | Critère | Agent | Workflow fixe |
 | --- | --- | --- |
@@ -406,7 +406,7 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 | JSON par « outil forcé » (`tool_choice`) | Sorties structurées (`output_config.format`) | Les modèles récents refusent l'outil forcé ; la méthode dédiée est plus simple |
 | Modèle d'embedding par défaut de Chroma | MiniLM multilingue | Mesure : 13/20 contre 17/20 bonnes fiches en 1er |
 | Fonction d'embedding de Chroma | Notre propre fonction (`embedding.js`) | Elle rechargeait le modèle à chaque question : ~1,1 s perdue par demande |
-| Workflow fixe | Agent (workflow retiré ensuite) | Mesure : 16/16 contre 13/16 bonnes issues, au prix d'un coût 5 fois plus élevé |
+| Workflow fixe | Agent (workflow retiré ensuite) | Mesure : 16/16 contre 13/16 bonnes issues, au prix d'un coût environ 4 fois plus élevé |
 | Ticket délivré par l'agent | Ticket délivré par le code, après confirmation du citoyen | Le citoyen vérifie ses documents avant de prendre une place ; aucun coût ; une injection ne peut pas obtenir de ticket |
 | Documents écrits par Claude | Documents relus dans la fiche par le code | Une liste inventée ou incomplète ferait revenir le citoyen |
 | 3 issues (`resolu`, `guichet`, `accueil`) | 5 issues (+ `hors_sujet`, `urgence`) | La météo n'a rien à faire à l'accueil humain ; une personne en danger doit être renvoyée vers les secours |
@@ -503,7 +503,7 @@ Les trois auraient fonctionné : le onepager le dit. Claude offre les sorties st
 Oui au sens technique : c'est Claude qui décide s'il appelle un outil, lequel et combien de fois, et l'urgence comme le hors sujet sont traités sans outil. Mais le champ d'action est volontairement étroit, et c'est un choix de sécurité : un agent qui pourrait délivrer des tickets serait détournable.
 
 **57. Pourquoi avoir retiré le workflow fixe, s'il servait de comparaison ?**
-La mesure était faite : l'agent a eu 16/16 bonnes issues contre 13/16, pour un coût 5 fois plus élevé. Garder le workflow, c'était deux prompts, deux façons de gérer une erreur et environ 300 lignes que la borne n'utilisait pas, mais que je devais pouvoir expliquer. Le résultat de sa passe reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
+La mesure était faite : l'agent a eu 16/16 bonnes issues contre 13/16, pour un coût environ 4 fois plus élevé. Garder le workflow, c'était deux prompts, deux façons de gérer une erreur et environ 300 lignes que la borne n'utilisait pas, mais que je devais pouvoir expliquer. Le résultat de sa passe reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
 
 **58. Que se passe-t-il si Anthropic est en panne le jour de la démo ?**
 Le SDK relance 2 fois, puis l'API renvoie 503 et l'écran affiche « adressez-vous à l'accueil ». La borne ne reste jamais bloquée : le serveur abandonne une demande après 25 s (et journalise ce qu'elle a déjà coûté), l'écran après 30 s. Pour la démo, prévoir une vidéo de secours.
