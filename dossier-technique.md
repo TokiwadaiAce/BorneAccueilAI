@@ -337,6 +337,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 - **Commande système** : le texte à lire est transmis à Piper sans passer par un shell.
 - **Affichage** : l'écran n'interprète jamais un texte comme du HTML (protection contre le XSS).
 - **Conteneur** : l'API ne tourne pas avec les droits d'administrateur.
+- **Réseau** : la base Chroma, qui n'a pas de mot de passe, n'est joignable que depuis le PC lui-même et depuis l'API ; seule l'API est visible du réseau local.
 
 ### Protection des données (RGPD)
 
@@ -460,6 +461,7 @@ Un exemple d'amélioration mesurée : la demande « Je viens d'emménager dans l
 - **Texte de la réponse** : le programme vérifie que la source existe, pas que chaque phrase en soit fidèlement tirée.
 - **Masquage partiel** : les noms, les adresses postales et les numéros écrits en lettres ne sont pas masqués. À l'inverse, une date suivie d'un nombre peut être masquée à tort comme un téléphone.
 - **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique, pas pour une API ouverte sur Internet.
+- **API sans authentification** : ni mot de passe ni limite de débit ; une machine du même réseau local peut envoyer des demandes, payées avec la clé. À ajouter avant une mise en service réelle.
 - **Ressources** : le modèle d'embedding occupe environ 1,4 Go de mémoire ; l'image Docker pèse environ 2,3 Go.
 - **Données simulées** : files d'attente fixes, une seule borne, compteur de tickets remis à zéro au redémarrage. Le ticket est affiché et lu, pas imprimé : l'imprimante d'une vraie borne est hors périmètre.
 - **Voix** : reconnaissance vocale uniquement dans Chrome et Edge, avec une connexion Internet ; voix de synthèse française, pas belge.

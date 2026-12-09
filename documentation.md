@@ -423,6 +423,7 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 - **Le texte de la réponse n'est pas vérifié** : le code vérifie que la source existe, pas que la phrase la recopie fidèlement.
 - **Masquage partiel** : ni les noms, ni les numéros écrits en lettres.
 - **`POST /ticket` n'est relié à aucune demande** : quelqu'un qui appelle l'API directement peut obtenir un ticket.
+- **API sans mot de passe** : ni authentification ni limite de débit. Le port 3000 est ouvert au réseau local : une machine du même réseau peut envoyer des demandes, payées avec la clé. Le port de Chroma, lui, n'est ouvert qu'au PC.
 - **Mémoire** : le modèle d'embedding occupe ~1,4 Go. Sur un PC de 8 Go, il faut fermer les applications gourmandes.
 - **Image Docker lourde** : environ 2,3 Go.
 - **Données simulées** : files fixes, compteur de tickets remis à zéro à chaque redémarrage, une seule borne. Le ticket est affiché et lu, pas imprimé : l'écran dit « Impression de votre ticket… » comme le ferait une vraie borne, mais l'imprimante est hors périmètre.
