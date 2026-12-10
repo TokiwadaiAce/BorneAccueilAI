@@ -8,12 +8,12 @@ Les autres documents restent la référence pour leur sujet :
 
 | Document | Contenu |
 | --- | --- |
-| [README.md](README.md) | Installation, commandes, problèmes fréquents |
-| [onepager.md](onepager.md) | Présentation du produit en une page |
-| [plan-de-realisation.md](plan-de-realisation.md) | Plan des 5 jours et ordre de coupe |
-| [notes/comparaison-embeddings.md](notes/comparaison-embeddings.md) | Mesure qui a fixé le modèle d'embedding et le seuil |
-| [notes/questions-jury-j1-j2.md](notes/questions-jury-j1-j2.md) | 50 questions du jury avec leurs réponses |
-| [CLAUDE.md](CLAUDE.md) | Règles données à l'assistant de code |
+| [README.md](../README.md) | Installation, commandes, problèmes fréquents |
+| [onepager.md](../onepager.md) | Présentation du produit en une page |
+| [plan-de-realisation.md](../plan-de-realisation.md) | Plan des 5 jours et ordre de coupe |
+| [notes/comparaison-embeddings.md](../notes/comparaison-embeddings.md) | Mesure qui a fixé le modèle d'embedding et le seuil |
+| [notes/questions-jury-j1-j2.md](../notes/questions-jury-j1-j2.md) | 50 questions du jury avec leurs réponses |
+| [CLAUDE.md](../CLAUDE.md) | Règles données à l'assistant de code |
 
 ## Sommaire
 
@@ -296,7 +296,7 @@ Les fiches ont été générées avec Claude à partir de la structure du site n
 
 ## 7. Sécurité, RGPD et AI Act
 
-Le détail complet est dans le [README](README.md#sécurité). Résumé à connaître par cœur :
+Le détail complet est dans le [README](../README.md#sécurité). Résumé à connaître par cœur :
 
 ### Prompt injection : des protections indépendantes
 
@@ -474,7 +474,7 @@ En relisant tout le code pour cette documentation, j'avais relevé six écarts e
 
 ## 13. Questions possibles du jury
 
-Les **50 questions** déjà préparées sont dans [notes/questions-jury-j1-j2.md](notes/questions-jury-j1-j2.md) : architecture, sortie structurée, agent et MCP, RAG, prompt et sécurité, RGPD, coûts, API et écran, Docker, tests. Celles ci-dessous les **complètent** : elles n'y figurent pas.
+Les **50 questions** déjà préparées sont dans [notes/questions-jury-j1-j2.md](../notes/questions-jury-j1-j2.md) : architecture, sortie structurée, agent et MCP, RAG, prompt et sécurité, RGPD, coûts, API et écran, Docker, tests. Celles ci-dessous les **complètent** : elles n'y figurent pas.
 
 ### Notions de base
 
