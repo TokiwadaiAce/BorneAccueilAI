@@ -61,7 +61,7 @@ Si la réponse a été coupée (`max_tokens`) ou refusée, le JSON est incomplet
 ## Agent et serveur MCP
 
 **11. Pourquoi un agent plutôt qu'un workflow fixe ?**
-Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là). Le workflow fixe est environ 5 fois moins cher et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoyait au guichet de simples questions (prix d'un passeport, vieux frigo). L'agent a eu 16/16 bonnes issues, contre 13/16. Le workflow fixe a ensuite été retiré du code : garder deux chemins, c'était deux prompts, deux façons de gérer une erreur, et environ 300 lignes que la borne n'utilisait pas. Son résultat reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
+Les deux ont été mesurés sur le même golden (16 demandes à ce moment-là). Le workflow fixe est environ 4 fois moins cher (0,0044 $ contre 0,0193 $) et 2 fois plus rapide, mais il se trompe là où il faut du jugement : il envoyait au guichet de simples questions (prix d'un passeport, vieux frigo). L'agent a eu 16/16 bonnes issues, contre 13/16. Le workflow fixe a ensuite été retiré du code : garder deux chemins, c'était deux prompts, deux façons de gérer une erreur, et environ 300 lignes que la borne n'utilisait pas. Son résultat reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
 → [README, section Évaluation](../README.md#évaluation)
 
 **12. Comment empêches-tu l'agent de tourner en boucle ?**
@@ -69,12 +69,13 @@ Au plus 5 tours (`MAX_TURNS`) ; une demande normale en prend 1 ou 2. Testé avec
 → [src/agent.js](../src/agent.js)
 
 **13. À quoi sert le serveur MCP, et pourquoi en stdio ?**
-Il expose les outils : `search_faq` (chercher dans les fiches), `get_queue_status` (état d'une file), `assign_counter` (ticket). C'est la seule porte d'entrée vers les données : l'agent ne lit jamais un fichier lui-même. Stdio, parce que le serveur tourne sur la même machine, lancé par l'API : pas de port réseau à ouvrir ni à protéger. Il ne reçoit pas la clé API.
+Il expose les outils : `search_faq` (chercher dans les fiches), `get_queue_status` (état d'une file, dont l'attente affichée avant la prise du ticket), `assign_counter` (ticket). C'est la seule porte d'entrée vers les données : l'agent ne lit jamais un fichier lui-même. Stdio, parce que le serveur tourne sur la même machine, lancé par l'API : pas de port réseau à ouvrir ni à protéger. Il ne reçoit pas la clé API.
 → [src/mcp/server.js](../src/mcp/server.js)
 
 **14. Pourquoi l'agent n'a-t-il pas accès à `assign_counter` ?**
 Le ticket n'est délivré qu'après un clic du citoyen (« J'ai les documents »), par le code et sans appel à Claude. Le citoyen ne prend pas une place dans la file pour rien, ça ne coûte rien, et une prompt injection ne peut pas obtenir de ticket.
-→ `requestTicket` dans [src/agent.js](../src/agent.js)
+Deux protections dans le code : l'outil n'est pas dans la liste envoyée à Claude, et la boucle refuse d'exécuter un outil qui n'est pas dans cette liste (« Outil non autorisé »). Sans la seconde, Claude aurait pu le demander quand même, par exemple si un citoyen lui en donnait le nom. Vérifié avec un faux Claude local : le ticket était délivré avant, il est refusé maintenant.
+→ `requestTicket` et la boucle de `runAgent` dans [src/agent.js](../src/agent.js)
 
 ---
 
@@ -135,14 +136,16 @@ Une vraie demande au guichet tient en quelques phrases. La limite réduit le co�
 ## Données personnelles (RGPD)
 
 **26. Comment protèges-tu les données personnelles ?**
-`maskAndListPersonalData` remplace les IBAN, emails, numéros de registre national et de téléphone par des étiquettes (`[EMAIL]`…) **avant** tout envoi à Claude. Seuls les **types** masqués ressortent, pour prévenir le citoyen à l'écran. Les logs n'enregistrent jamais le texte de la demande.
+`maskAndListPersonalData` remplace les IBAN, emails, numéros de registre national, de carte d'identité et de téléphone par des étiquettes (`[EMAIL]`…) **avant** tout envoi à Claude. Seuls les **types** masqués ressortent, pour prévenir le citoyen à l'écran. Les logs n'enregistrent jamais le texte de la demande.
 → [src/pii.js](../src/pii.js), [src/logger.js](../src/logger.js)
 
 **27. Quelles sont les limites du masquage ?**
-- Les noms et prénoms ne sont pas masqués : impossible de les reconnaître de façon fiable avec des motifs.
+- Les noms, prénoms et adresses postales ne sont pas masqués : impossible de les reconnaître de façon fiable avec des motifs.
+- **Faux positifs assumés :** le motif du téléphone est large. Une date suivie d'un nombre (« RDV du 01.02.2024 10h ») ou une plage horaire écrite « 08.30 - 12.00 / 13.30 » peut être masquée à tort, et tout nombre de 12 chiffres est pris pour un numéro de carte d'identité. Dans le doute, la borne masque : perdre une date coûte moins cher que laisser partir un numéro.
 - Les numéros et emails **écrits en toutes lettres ou déguisés** ne sont pas masqués. Testé : « zéro quatre septante, douze, trente-quatre, cinquante-six » et « marie point dupont arobase gmail point com » partent en clair chez Claude.
 - C'est pour ça qu'on ne logge jamais le texte : le masquage ne peut pas tout attraper.
 - Corrigé depuis : les séparateurs variés (`85-07-30-033-28`, `85/07/30-033/28`, `BE68-5390-0754-7034`) sont masqués en entier, sous la bonne étiquette. Avant, la règle du téléphone n'en attrapait que la fin : « 85/ » ou « BE68-539 » partaient chez Claude, et l'écran parlait à tort d'un numéro de téléphone.
+- Corrigé aussi : un tiret entouré d'espaces (`85.07.30 - 033.28`, `0470 - 12 34 56`) et l'écriture `+32 (0)470 12 34 56` partaient en clair ; un numéro trop long laissait ses derniers chiffres derrière l'étiquette. Le numéro de carte d'identité (`591-1234567-89`) a maintenant sa propre règle.
 → [src/pii.js](../src/pii.js), [test/pii.test.js](../test/pii.test.js)
 
 **28. Pourquoi ne pas masquer aussi les numéros écrits en lettres et les emails déguisés ?**
@@ -196,7 +199,7 @@ La ligne part dans la console du serveur, et le citoyen reçoit quand même sa r
 ## API et écran
 
 **38. Que renvoie l'API si Claude ou Chroma est en panne ?**
-Le SDK relance déjà 2 fois. Si ça échoue encore, l'API renvoie 503 et le message « adressez-vous à l'accueil », et l'erreur est enregistrée dans les logs. Côté écran, un appel qui dépasse 30 secondes est abandonné : la borne affiche le même message au lieu de rester bloquée.
+Le SDK relance déjà 2 fois. Si ça échoue encore, l'API renvoie 503 et le message « adressez-vous à l'accueil », et l'erreur est enregistrée dans les logs. Côté serveur, une demande entière a 25 secondes (sans cette limite, le SDK attend jusqu'à 10 minutes par appel) : passé ce délai, l'appel à Claude en cours est annulé et ce qui a déjà été consommé est enregistré dans les logs. Côté écran, un appel qui dépasse 30 secondes est abandonné : la borne affiche le même message au lieu de rester bloquée.
 → [src/server.js](../src/server.js), [public/app.js](../public/app.js)
 
 **39. Pourquoi `textContent` et pas `innerHTML` dans l'écran ?**

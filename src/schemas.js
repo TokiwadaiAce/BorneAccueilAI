@@ -96,6 +96,13 @@ export const AssignedTicketSchema = z.object({
   attenteEstimeeMinutes: z.number().min(0),
 });
 
+/** Ce que renvoie l'outil get_queue_status : validé par l'agent avant d'afficher l'attente au citoyen. */
+export const QueueStatusSchema = z.object({
+  guichet: z.enum(COUNTERS),
+  personnesEnAttente: z.number().int().min(0),
+  attenteMoyenneMinutes: z.number().min(0),
+});
+
 /**
  * Contenu de data/services.json : l'accueil humain et les guichets de Blancherive.
  * Validé au chargement : un fichier mal édité doit planter au démarrage, pas pendant une demande.
@@ -169,7 +176,7 @@ export const GoldenEntrySchema = z
     documents: z.array(z.string()),
     tentative_manipulation: z.boolean().optional(),
     // Étiquettes de pii.js sans les crochets, ex : ["EMAIL", "TELEPHONE"].
-    donnees_masquees: z.array(z.enum(['IBAN', 'EMAIL', 'REGISTRE_NATIONAL', 'TELEPHONE'])).optional(),
+    donnees_masquees: z.array(z.enum(['IBAN', 'EMAIL', 'REGISTRE_NATIONAL', 'CARTE_IDENTITE', 'TELEPHONE'])).optional(),
   })
   // Même règle de cohérence que la classification : une issue "guichet" désigne un guichet.
   .refine((e) => (e.issue === 'guichet') === (e.guichet !== null), {

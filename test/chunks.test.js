@@ -54,6 +54,14 @@ test('chaque passage a un id stable et commence par le titre de la fiche', () =>
   assert.equal(chunks[0].metadata.url, 'https://www.blancherive.example/demarches/passeport');
 });
 
+// Chroma refuse deux passages au même identifiant : l'indexation échouerait après avoir vidé l'index.
+test('refuse une fiche dont deux sections donnent le même identifiant', () => {
+  const duplicated = `${FICHE}\n## Tarif\n40 € pour un enfant.\n`;
+  assert.throws(() => buildChunks('passeport', duplicated), /passeport\.md.*passeport#tarif/);
+  // Même identifiant aussi quand seuls les accents ou la ponctuation diffèrent.
+  assert.throws(() => buildChunks('passeport', `${FICHE}\n## Delai !\nVariable.\n`), /passeport#delai/);
+});
+
 test('enlève accents et espaces des noms de section', () => {
   assert.equal(toSlug('Documents requis'), 'documents-requis');
   assert.equal(toSlug('Délai'), 'delai');

@@ -7,6 +7,8 @@ services:
   api:
     build: .
     ports:
+      # Ouvert à tout le réseau local, pour pouvoir afficher la borne sur un autre appareil.
+      # Limite assumée : l'API n'a ni mot de passe ni limite de débit.
       - "3000:3000"
     # Les variables (dont la clé API) sont lues dans .env au LANCEMENT : elles ne sont jamais dans l'image.
     env_file: .env
@@ -42,7 +44,10 @@ services:
     # la compatibilité avec le client JS (chromadb) installé dans le projet.
     image: chromadb/chroma:1.5.9
     ports:
-      - "8000:8000"
+      # "127.0.0.1:" : le port n'est ouvert que pour ce PC (développement avec npm start).
+      # Chroma n'a pas de mot de passe : sans ce préfixe, toute machine du même réseau pourrait
+      # lire ou modifier l'index. L'API, elle, joint Chroma par le réseau interne de Docker.
+      - "127.0.0.1:8000:8000"
     volumes:
       # Volume nommé : l'index survit à l'arrêt et à la suppression du conteneur.
       - chroma-data:/data

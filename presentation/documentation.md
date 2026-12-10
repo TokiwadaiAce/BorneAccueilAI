@@ -49,7 +49,7 @@ Les autres documents restent la référence pour leur sujet :
 
 **Le périmètre.** Ville fictive (Blancherive), données inspirées de namur.be : 5 guichets, 20 fiches démarches, files d'attente simulées. Français uniquement.
 
-**L'état.** Terminé : API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, écran tactile avec la voix. 82 tests unitaires passent (`npm test`).
+**L'état.** Terminé : API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, écran tactile avec la voix. 94 tests unitaires passent (`npm test`).
 
 **Les éléments obligatoires de la grille**, et où les trouver :
 
@@ -95,7 +95,7 @@ flowchart TB
 
 1. **Écran** (`public/app.js` et `public/cards.js`) : le citoyen parle (Web Speech API) ou écrit. Le texte part vers `POST /demande`.
 2. **Validation** (`src/server.js`) : Zod vérifie le corps de la requête (texte de 1 à 500 caractères). Sinon : erreur 400.
-3. **Masquage** (`src/pii.js`) : registre national, IBAN, email et téléphone sont remplacés par des étiquettes (`[EMAIL]`…). Rien de tout ça ne part chez Claude.
+3. **Masquage** (`src/pii.js`) : registre national, numéro de carte d'identité, IBAN, email et téléphone sont remplacés par des étiquettes (`[EMAIL]`…). Rien de tout ça ne part chez Claude.
 4. **Balisage** (`src/prompt.js`) : la demande est placée entre `<demande_citoyen>` et `</demande_citoyen>`, chevrons retirés. C'est une donnée, jamais une instruction.
 5. **Boucle de l'agent** (`src/agent.js`) : Claude reçoit le prompt système, la demande et la liste des outils. S'il demande un outil (`search_faq` le plus souvent), le code l'exécute via le serveur MCP et lui renvoie le résultat. Au plus 5 tours.
 6. **Réponse finale** : un JSON dont le format est imposé par l'API (sorties structurées), puis **revalidé par Zod**.
@@ -163,7 +163,7 @@ Pour chaque technologie : ce qu'elle fait dans le projet, pourquoi elle a été 
 
 | Technologie | Rôle | Pourquoi | Écarté |
 | --- | --- | --- | --- |
-| **`node:test`** | 82 tests unitaires (`npm test`) | Intégré à Node, aucune dépendance | Jest, Vitest : une dépendance de plus |
+| **`node:test`** | 94 tests unitaires (`npm test`) | Intégré à Node, aucune dépendance | Jest, Vitest : une dépendance de plus |
 | **Golden dataset** + script d'évaluation | Mesure la qualité des réponses de Claude sur 31 demandes | Les tests unitaires ne peuvent pas juger un LLM : il faut des cas réels avec le résultat attendu | – |
 | **Docker + Docker Compose** | 3 services : `chroma`, `ingest`, `api` | `docker compose up -d --build` lance tout, dans le bon ordre, sur n'importe quel PC | Installation à la main de Chroma, Piper, Node |
 | **JSON Lines** (`logs/requests.log`) | Une ligne JSON par demande | On ajoute à la fin sans relire le fichier ; facile à additionner | Base de données : trop lourd. Tableau JSON : à réécrire à chaque demande |
@@ -191,7 +191,7 @@ Ces explications sont celles à donner à l'oral, avec l'endroit du projet où l
 
 **Tool use (utilisation d'outils).** Le modèle ne peut pas lire un fichier lui-même. On lui décrit des outils ; il répond « appelle tel outil avec tels paramètres » ; **notre code** l'exécute et lui renvoie le résultat. → Boucle `while` dans `runAgent`.
 
-**Agent ou workflow.** Un **workflow** enchaîne des étapes fixées par le code (classer, puis chercher, puis répondre). Un **agent** laisse le modèle décider des étapes. → Les deux ont été écrits et mesurés : l'agent a plus de bonnes issues (16/16 contre 13/16), le workflow est 5 fois moins cher. L'agent (`src/agent.js`) a été retenu, puis le workflow retiré du code ; son résultat reste dans `eval/results/` et son code dans l'historique git.
+**Agent ou workflow.** Un **workflow** enchaîne des étapes fixées par le code (classer, puis chercher, puis répondre). Un **agent** laisse le modèle décider des étapes. → Les deux ont été écrits et mesurés : l'agent a plus de bonnes issues (16/16 contre 13/16), le workflow est environ 4 fois moins cher. L'agent (`src/agent.js`) a été retenu, puis le workflow retiré du code ; son résultat reste dans `eval/results/` et son code dans l'historique git.
 
 **MCP (Model Context Protocol).** Un protocole standard pour exposer des outils à un modèle, comme une « prise USB » pour les outils d'IA. Le serveur MCP décrit ses outils (nom, description, paramètres) ; le client (l'agent) les liste et les appelle. → `src/mcp/server.js` (serveur), `connectToMcpServer` dans `src/agent.js` (client).
 
@@ -224,7 +224,7 @@ Ces explications sont celles à donner à l'oral, avec l'endroit du projet où l
 | `llm.js` | Client Anthropic partagé, modèle utilisé, `parseResponse` (refuse une réponse coupée, un texte non JSON ou un JSON non conforme) | Refuse de démarrer si le modèle du `.env` n'a pas de prix connu |
 | `schemas.js` | Tous les schémas Zod : classification, réponse de l'agent, requêtes HTTP, ticket, `services.json`, `queues.json`, en-tête des fiches, golden dataset | Les `.describe()` sont envoyés à Claude. La règle « issue guichet ⇒ guichet rempli » est un `.refine()` que seul notre code vérifie |
 | `prompt.js` | Prompt système de l'agent, six exemples, `wrapCitizenRequest` | Liste des guichets générée depuis les données. Chevrons retirés de la demande |
-| `pii.js` | Masque IBAN, email, registre national, téléphone ; renvoie aussi les **types** masqués | Ordre des règles : du plus précis au plus large (le téléphone en dernier) |
+| `pii.js` | Masque IBAN, email, registre national, carte d'identité, téléphone ; renvoie aussi les **types** masqués | Ordre des règles : du plus précis au plus large (le téléphone en dernier) |
 | `alerts.js` | Calcule les codes d'alerte d'une demande | Détecte sans bloquer. Jamais le texte de la demande |
 | `cost.js` | Prix par million de tokens, calcul du coût | Lève une erreur pour un modèle inconnu plutôt que de journaliser 0 $ |
 | `logger.js` | Ajoute une ligne JSON horodatée à `logs/requests.log` | Ne lève jamais d'erreur : si l'écriture échoue, la ligne part dans la console et le citoyen reçoit quand même sa réponse |
@@ -254,7 +254,7 @@ Ces explications sont celles à donner à l'oral, avec l'endroit du projet où l
 | `eval/golden.json` | 31 demandes avec le résultat attendu |
 | `eval/run-eval.js` | Envoie chaque demande à l'agent, affiche les scores, enregistre la passe dans `eval/results/` |
 | `eval/score.js` | Règles de notation, en fonctions pures testées |
-| `test/*.test.js` | 12 fichiers, 82 tests (détail en section 8) |
+| `test/*.test.js` | 12 fichiers, 94 tests (détail en section 8) |
 | `scripts/hello-claude.js` | Vérifie la clé API : un appel, ses tokens et son coût (`npm run hello`) |
 
 ### Docker
@@ -324,7 +324,7 @@ Des **alertes** (codes dans les logs : `chevrons_retires`, `donnee_masquee:<TYPE
 - **Information** : l'écran demande de ne pas en donner ; s'il en a masqué, il le dit (à l'écran et à voix haute) et vide la zone de texte.
 - **Aucune conservation** : pas d'historique, et les logs ne contiennent jamais le texte de la demande.
 - **Écran partagé** : retour à l'accueil après 60 s d'inactivité.
-- **Limites à dire soi-même** : les noms ne sont pas masqués ; les numéros écrits en lettres non plus ; la reconnaissance vocale envoie l'audio aux serveurs du navigateur ; Anthropic est un sous-traitant hors UE (à encadrer par contrat dans un vrai déploiement).
+- **Limites à dire soi-même** : les noms et les adresses postales ne sont pas masqués ; les numéros écrits en lettres non plus ; une date suivie d'un nombre (« 01.02.2024 10h ») peut être masquée à tort comme un téléphone ; la reconnaissance vocale envoie l'audio aux serveurs du navigateur ; Anthropic est un sous-traitant hors UE (à encadrer par contrat dans un vrai déploiement).
 
 ### AI Act
 
@@ -339,7 +339,7 @@ Des **alertes** (codes dans les logs : `chevrons_retires`, `donnee_masquee:<TYPE
 
 ### Tests unitaires : `npm test`
 
-82 tests, environ 5 secondes, **sans clé API, sans Chroma, sans coût**.
+94 tests, environ 5 secondes, **sans clé API, sans Chroma, sans coût**.
 
 | Fichier | Ce qui est vérifié |
 | --- | --- |
@@ -370,7 +370,7 @@ Critères notés : bonne issue, bon guichet, documents complets (par mots-clés)
 | 14 h 23 | 25 | 23/25 | 11/12 | 11/12 | 2/3 | 0/22 | 0,023 $ | 3,5 s |
 | 15 h 06 | 27 | **27/27** | **12/12** | **12/12** | **3/3** | **0/24** | 0,025 $ | 2,9 s |
 
-**Agent contre workflow fixe** (16 demandes, une passe chacun) :
+**Agent contre workflow fixe** (16 demandes ; une passe pour le workflow, deux pour l'agent, dont la meilleure est montrée, l'autre donnant 15/16) :
 
 | Critère | Agent | Workflow fixe |
 | --- | --- | --- |
@@ -406,7 +406,7 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 | JSON par « outil forcé » (`tool_choice`) | Sorties structurées (`output_config.format`) | Les modèles récents refusent l'outil forcé ; la méthode dédiée est plus simple |
 | Modèle d'embedding par défaut de Chroma | MiniLM multilingue | Mesure : 13/20 contre 17/20 bonnes fiches en 1er |
 | Fonction d'embedding de Chroma | Notre propre fonction (`embedding.js`) | Elle rechargeait le modèle à chaque question : ~1,1 s perdue par demande |
-| Workflow fixe | Agent (workflow retiré ensuite) | Mesure : 16/16 contre 13/16 bonnes issues, au prix d'un coût 5 fois plus élevé |
+| Workflow fixe | Agent (workflow retiré ensuite) | Mesure : 16/16 contre 13/16 bonnes issues, au prix d'un coût environ 4 fois plus élevé |
 | Ticket délivré par l'agent | Ticket délivré par le code, après confirmation du citoyen | Le citoyen vérifie ses documents avant de prendre une place ; aucun coût ; une injection ne peut pas obtenir de ticket |
 | Documents écrits par Claude | Documents relus dans la fiche par le code | Une liste inventée ou incomplète ferait revenir le citoyen |
 | 3 issues (`resolu`, `guichet`, `accueil`) | 5 issues (+ `hors_sujet`, `urgence`) | La météo n'a rien à faire à l'accueil humain ; une personne en danger doit être renvoyée vers les secours |
@@ -423,9 +423,10 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 - **Le texte de la réponse n'est pas vérifié** : le code vérifie que la source existe, pas que la phrase la recopie fidèlement.
 - **Masquage partiel** : ni les noms, ni les numéros écrits en lettres.
 - **`POST /ticket` n'est relié à aucune demande** : quelqu'un qui appelle l'API directement peut obtenir un ticket.
+- **API sans mot de passe** : ni authentification ni limite de débit. Le port 3000 est ouvert au réseau local : une machine du même réseau peut envoyer des demandes, payées avec la clé. Le port de Chroma, lui, n'est ouvert qu'au PC.
 - **Mémoire** : le modèle d'embedding occupe ~1,4 Go. Sur un PC de 8 Go, il faut fermer les applications gourmandes.
 - **Image Docker lourde** : environ 2,3 Go.
-- **Données simulées** : files fixes, compteur de tickets remis à zéro à chaque redémarrage, une seule borne.
+- **Données simulées** : files fixes, compteur de tickets remis à zéro à chaque redémarrage, une seule borne. Le ticket est affiché et lu, pas imprimé : l'écran dit « Impression de votre ticket… » comme le ferait une vraie borne, mais l'imprimante est hors périmètre.
 - **Horaires écrits deux fois** : dans `services.json` et dans la fiche `horaires-rendez-vous.md`.
 - **Latence** : environ 3 s par demande avec l'agent.
 - **Voix** : reconnaissance seulement dans Chrome et Edge, avec Internet. Voix de synthèse française, pas belge.
@@ -437,19 +438,18 @@ Ces changements montrent une démarche « mesurer, puis décider ». Ce sont de 
 
 ### À corriger avant le jury (petit, mais un jury attentif peut le voir)
 
-En relisant tout le code pour cette documentation, j'ai relevé ces écarts entre les commentaires, la documentation et le comportement réel :
+En relisant tout le code pour cette documentation, j'avais relevé six écarts entre les commentaires, la documentation et le comportement réel. Où ils en sont au 9 décembre 2026 :
 
-1. **Commentaire périmé sur les tours de l'agent** (`src/agent.js`, au-dessus de `MAX_TURNS`) : « Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre) ». L'agent n'attribue plus de ticket : c'est 1 ou 2 tours.
-2. **Tentative de manipulation : écran et README ne disent pas la même chose.** Le README (AI Act) dit que la borne renvoie alors vers l'accueil humain ; l'écran affiche « Utilisation non autorisée » sans mentionner l'accueil. De plus, l'écran donne priorité à `tentative_manipulation` sur l'issue : une vraie demande de passeport contenant une phrase suspecte n'affiche pas ses documents. C'est défendable, mais il faut choisir et l'écrire au même endroit.
-3. **Le champ `confiance` n'est utilisé nulle part.** Claude le remplit (des tokens payés), mais aucun code ne le lit. Soit l'utiliser (exemple : en dessous de 0,6, renvoi à l'accueil), soit le retirer.
-4. **`get_queue_status` est proposé à l'agent mais ne sert à rien dans la réponse finale** : aucun champ n'en reprend le résultat, et l'attente affichée vient de `assign_counter`. À justifier (outil exigé, utile pour une évolution) ou à retirer de la liste donnée à Claude.
-5. **`attempts` et `claudeCalls` valent tous les deux `turns`** dans l'agent : un des deux champs est en trop dans les logs.
-6. **Relancer `npm run eval`** (~0,03 $) pour mesurer les 31 demandes et le critère « bonne fiche citée », puis mettre à jour le tableau du README.
+1. **Commentaire périmé sur les tours de l'agent** (`src/agent.js`, au-dessus de `MAX_TURNS`) : corrigé. Une demande prend le plus souvent 2 tours (chercher, répondre), parfois 1 ou 3 ; le ticket n'en fait pas partie.
+2. **Tentative de manipulation** : choix fait et écrit. Une manipulation détectée est refusée (« Utilisation non autorisée »), même mêlée à une vraie demande, et passe avant l'issue choisie par Claude. Le README disait « renvoi vers l'accueil » : corrigé.
+3. **Le champ `confiance`** : il n'était lu nulle part. Il est maintenant écrit dans `logs/requests.log`, sans rien décider. Prochaine étape : regarder s'il distingue vraiment les bonnes réponses des mauvaises, avant d'envisager un seuil (exemple : en dessous de 0,6, renvoi à l'accueil).
+4. **`get_queue_status` ne servait à rien dans la réponse finale** : corrigé. Pour une démarche, le prompt demande à Claude de consulter la file du guichet ; le code retient ce que l'outil a répondu et la carte des documents affiche l'attente avant la prise du ticket. Le chiffre vient de l'outil, jamais du texte de Claude ; s'il n'a pas consulté la file, rien n'est affiché. Reste à mesurer avec l'évaluation combien de fois Claude fait cet appel, et ce qu'il coûte en temps.
+5. **`attempts` et `claudeCalls`** avaient toujours la même valeur : corrigé, seul `claudeCalls` reste dans les logs.
+6. **Relancer `npm run eval`** (~0,03 $) pour mesurer les 31 demandes et le critère « bonne fiche citée », puis mettre à jour le tableau du README : encore à faire.
 
 ### Court terme (quelques heures chacun)
 
 - **Cache de prompt** (prompt caching d'Anthropic) : le prompt système et les outils sont identiques à chaque appel ; les mettre en cache réduirait le coût d'entrée et la latence.
-- **Reconnexion au serveur MCP** : si le processus du serveur MCP s'arrête après le démarrage, la connexion gardée en mémoire n'est pas recréée, et toutes les demandes suivantes répondent 503 jusqu'au redémarrage de l'API. Remettre `connection` à `null` quand le transport se ferme réglerait le problème.
 - **Healthcheck de l'API dans Docker** : la route `/health` existe mais Docker ne l'utilise pas. Elle pourrait aussi vérifier Chroma et le serveur MCP, pas seulement que Express répond.
 - **Limite de débit** sur `/demande` : aujourd'hui, quelqu'un sur le réseau pourrait envoyer des milliers de demandes et dépenser le crédit API (la limite de dépenses Anthropic reste le dernier filet).
 - **Tests des routes HTTP** : lancer l'API sur un port libre dans un test, avec un agent simulé.
@@ -502,10 +502,10 @@ Les trois auraient fonctionné : le onepager le dit. Claude offre les sorties st
 Oui au sens technique : c'est Claude qui décide s'il appelle un outil, lequel et combien de fois, et l'urgence comme le hors sujet sont traités sans outil. Mais le champ d'action est volontairement étroit, et c'est un choix de sécurité : un agent qui pourrait délivrer des tickets serait détournable.
 
 **57. Pourquoi avoir retiré le workflow fixe, s'il servait de comparaison ?**
-La mesure était faite : l'agent a eu 16/16 bonnes issues contre 13/16, pour un coût 5 fois plus élevé. Garder le workflow, c'était deux prompts, deux façons de gérer une erreur et environ 300 lignes que la borne n'utilisait pas, mais que je devais pouvoir expliquer. Le résultat de sa passe reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
+La mesure était faite : l'agent a eu 16/16 bonnes issues contre 13/16, pour un coût environ 4 fois plus élevé. Garder le workflow, c'était deux prompts, deux façons de gérer une erreur et environ 300 lignes que la borne n'utilisait pas, mais que je devais pouvoir expliquer. Le résultat de sa passe reste dans `eval/results/` et son code dans l'historique git : la comparaison reste vérifiable.
 
 **58. Que se passe-t-il si Anthropic est en panne le jour de la démo ?**
-Le SDK relance 2 fois, puis l'API renvoie 503 et l'écran affiche « adressez-vous à l'accueil ». La borne ne reste jamais bloquée (abandon après 30 s côté écran). Pour la démo, prévoir une vidéo de secours.
+Le SDK relance 2 fois, puis l'API renvoie 503 et l'écran affiche « adressez-vous à l'accueil ». La borne ne reste jamais bloquée : le serveur abandonne une demande après 25 s (et journalise ce qu'elle a déjà coûté), l'écran après 30 s. Pour la démo, prévoir une vidéo de secours.
 
 **59. Combien de bornes ton système peut-il servir ?**
 Une seule en l'état : le compteur de tickets est en mémoire dans le serveur MCP. Les appels à Claude, eux, supportent plusieurs demandes en parallèle. Pour plusieurs bornes : un compteur partagé dans une base de données et une seule API.

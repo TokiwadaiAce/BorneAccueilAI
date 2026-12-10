@@ -152,6 +152,8 @@ button:disabled { opacity: 0.5; cursor: wait; }
 .ticket-number { margin: 0; font-size: 7rem; font-weight: 800; line-height: 1.1; }
 .card-ticket .counter { margin: 0.25rem 0 0.5rem; }
 .wait { margin: 0; color: var(--muted); }
+/* Sur la carte des documents, l'attente est détachée de la phrase qui suit. */
+.card-documents .wait { margin-bottom: 0.75rem; }
 
 .card-desk, .card-off-topic, .card-emergency { text-align: center; }
 .card-off-topic p:last-child { margin: 0; color: var(--muted); }

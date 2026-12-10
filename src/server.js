@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { DemandeSchema, SpeakSchema, TicketRequestSchema } from './schemas.js';
 import { synthesize } from './speech.js';
-import { runAgent, requestTicket } from './agent.js';
+import { AgentError, runAgent, requestTicket } from './agent.js';
 import { loadServices } from './data.js';
 import { MODEL } from './llm.js';
 import { logRequest } from './logger.js';
@@ -51,10 +51,12 @@ app.post('/demande', async (req, res) => {
       outputTokens: result.outputTokens,
       cost: result.cost,
       latencyMs,
-      attempts: result.attempts,
       claudeCalls: result.claudeCalls,
       issue: result.classification.issue,
       guichet: result.classification.guichet,
+      // La confiance annoncée par Claude ne décide de rien : on la mesure d'abord, pour voir
+      // si elle distingue vraiment les bonnes réponses des mauvaises avant de fixer un seuil.
+      confiance: result.classification.confiance,
       source: result.source,
       alerts: result.alerts,
       ...(result.failed ? { error: 'Réponse de Claude invalide' } : {}),
@@ -64,6 +66,9 @@ app.post('/demande', async (req, res) => {
       classification: result.classification,
       reponse: result.reponse,
       source: result.source,
+      // Attente du guichet (démarche seulement), pour que le citoyen la connaisse AVANT de prendre son ticket.
+      // null si Claude n'a pas consulté la file : l'écran n'affiche alors rien.
+      attenteEstimeeMinutes: result.waitMinutes,
       // Seulement les TYPES masqués (ex : ["REGISTRE_NATIONAL"]) : l'écran prévient le citoyen
       // de ne pas donner ce genre d'information. Les données elles-mêmes ne quittent jamais pii.js.
       donneesMasquees: result.maskedTypes,
@@ -71,9 +76,13 @@ app.post('/demande', async (req, res) => {
       latencyMs,
     });
   } catch (error) {
-    // Claude, Chroma ou le serveur MCP n'a pas répondu (panne, clé invalide…), même après les relances du SDK.
+    // Claude ou le serveur MCP n'a pas répondu (panne, clé invalide, délai dépassé…), même après les relances du SDK.
+    // Chroma arrêté ne passe pas par ici : l'outil search_faq renvoie une erreur à Claude, qui oriente vers l'accueil.
     await logRequest({
       model: MODEL,
+      // Suivi des coûts : une panne en cours de route a déjà consommé des tokens. AgentError
+      // les apporte (tokens, coût, tours) ; une autre erreur (serveur MCP injoignable) n'a rien coûté.
+      ...(error instanceof AgentError ? error.measures : {}),
       latencyMs: Date.now() - start,
       error: error instanceof Error ? error.message : String(error),
     });

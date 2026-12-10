@@ -20,9 +20,21 @@ const MIN_FIT = 0.6;
 /** @type {Record<string, string>} */
 const PERSONAL_DATA_NAMES = {
   REGISTRE_NATIONAL: 'votre numéro national',
+  CARTE_IDENTITE: "un numéro de carte d'identité",
   IBAN: 'un numéro de compte bancaire',
   EMAIL: 'une adresse email',
   TELEPHONE: 'un numéro de téléphone',
+};
+
+// Message affiché selon le code d'erreur du micro (codes de la Web Speech API).
+// Pour ces pannes, répéter ne sert à rien : dire "je n'ai pas bien entendu" ferait
+// réessayer le citoyen en boucle. On l'oriente tout de suite vers le clavier.
+/** @type {Record<string, string>} */
+const MIC_ERROR_MESSAGES = {
+  'not-allowed': "Le micro n'est pas autorisé. Vous pouvez écrire votre demande.",
+  'service-not-allowed': "Le micro n'est pas autorisé. Vous pouvez écrire votre demande.",
+  'audio-capture': "Aucun micro n'a été trouvé. Vous pouvez écrire votre demande.",
+  network: 'La reconnaissance vocale est indisponible. Vous pouvez écrire votre demande.',
 };
 
 const form = /** @type {HTMLFormElement} */ (document.getElementById('form'));
@@ -90,10 +102,8 @@ function startListening() {
       if (stopListening) input.value = text;
     },
     onError: (code) => {
-      const message =
-        code === 'not-allowed'
-          ? "Le micro n'est pas autorisé. Vous pouvez écrire votre demande."
-          : "Je n'ai pas bien entendu. Réessayez ou écrivez votre demande.";
+      // Code inconnu ou "no-speech" (silence) : on invite simplement à réessayer.
+      const message = MIC_ERROR_MESSAGES[code] ?? "Je n'ai pas bien entendu. Réessayez ou écrivez votre demande.";
       showStatus(message, true);
     },
     onEnd: (text) => {
@@ -169,10 +179,12 @@ async function takeTicket(guichet, motif) {
   clearTimeout(resetTimer);
   stopSpeaking();
   // Boutons désactivés pendant l'appel : un double clic ne doit pas délivrer deux tickets.
-  for (const button of resultBox.querySelectorAll('button')) button.disabled = true;
+  setCardButtonsDisabled(true);
   // "Nouvelle demande" aussi : sinon le ticket arriverait après la remise à zéro, et son numéro
   // serait affiché et annoncé au citoyen suivant.
   restartButton.disabled = true;
+  // "Impression" : le texte d'une vraie borne. Ici le ticket est seulement affiché et lu,
+  // l'imprimante est hors périmètre du projet (limite écrite dans le README).
   showStatus('Impression de votre ticket…', false);
 
   try {
@@ -193,10 +205,21 @@ async function takeTicket(guichet, motif) {
   } catch {
     showStatus("La borne ne répond pas. Merci de vous adresser à l'accueil.", true);
   } finally {
+    // Après un échec, la carte des documents est toujours là : le citoyen doit pouvoir réessayer
+    // ou revenir à l'accueil. Après un succès, elle a été remplacée par le ticket, qui n'a pas de bouton.
+    setCardButtonsDisabled(false);
     restartButton.disabled = false;
     restartInactivityTimer();
     fitToScreen();
   }
+}
+
+/**
+ * Active ou désactive les boutons de la carte affichée ("J'ai les documents", "Retour à l'accueil").
+ * @param {boolean} disabled
+ */
+function setCardButtonsDisabled(disabled) {
+  for (const button of resultBox.querySelectorAll('button')) button.disabled = disabled;
 }
 
 /**

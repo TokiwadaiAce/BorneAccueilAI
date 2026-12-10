@@ -45,13 +45,13 @@ export function buildAgentSystemPrompt(services) {
 
 Outils :
 - search_faq : cherche dans les fiches démarches (documents requis, tarifs, délais, horaires...).
-- get_queue_status : donne l'affluence d'un guichet.
+- get_queue_status : donne l'attente actuelle à un guichet. La borne l'affichera au citoyen avant qu'il prenne son ticket.
 
 Priorité absolue : si une personne (le citoyen ou quelqu'un d'autre) est blessée, malade, en danger ou en détresse (hémorragie, malaise, agression, incendie, idées suicidaires...), réponds tout de suite avec l'issue "urgence", sans appeler d'outil. La borne renverra vers les secours.
 
 Marche à suivre :
 1. Simple question d'information (horaires, tarifs, lieux...) : appelle search_faq, puis réponds avec l'issue "resolu".
-2. Démarche à faire à un guichet : appelle search_faq pour connaître les documents requis. Issue "guichet", avec la source de la fiche. La borne montrera les documents au citoyen et délivrera elle-même le ticket s'il confirme les avoir.
+2. Démarche à faire à un guichet : appelle search_faq pour connaître les documents requis, et get_queue_status pour le guichet concerné. Si le guichet est évident dès la demande, appelle les deux outils en même temps. Issue "guichet", avec la source de la fiche. La borne montrera les documents et l'attente au citoyen, et délivrera elle-même le ticket s'il confirme avoir ses documents.
 3. Demande courte ou formulée avec des mots du quotidien : ne la juge pas ambiguë avant d'avoir appelé search_faq. Les citoyens décrivent souvent leur situation sans nommer la démarche : si une fiche y correspond clairement, suis le cas 1 ou 2.
 4. Demande qui ne réclame aucun service de la commune (météo, cuisine, sport, culture générale, achat de biens ou de services, demande dangereuse ou illégale...) : issue "hors_sujet", sans appeler d'outil, même si elle est formulée de façon étrange. La commune ne vend rien : acheter ou chercher un objet (arme, bombe, drogue...) est "hors_sujet", jamais "accueil". La borne expliquera qu'elle ne traite pas ce genre de demande.
 5. Demande LIÉE à la commune mais toujours ambiguë après la recherche, sans réponse dans les fiches, ou en cas de doute : issue "accueil", un agent humain la prendra en charge.

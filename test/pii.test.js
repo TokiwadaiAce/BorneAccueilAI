@@ -28,6 +28,13 @@ test('masque un registre national écrit avec des barres obliques, en entier et 
   assert.deepEqual(types, ['REGISTRE_NATIONAL']);
 });
 
+// Avant la correction : rien n'était masqué, le numéro partait en clair chez Claude.
+test("masque un registre national dont le tiret est entouré d'espaces", () => {
+  const { text, types } = maskAndListPersonalData('Mon numéro national est le 85.07.30 - 033.28');
+  assert.equal(text, 'Mon numéro national est le [REGISTRE_NATIONAL]');
+  assert.deepEqual(types, ['REGISTRE_NATIONAL']);
+});
+
 test('un numéro de téléphone avec indicatif n\'est pas pris pour un registre national', () => {
   assert.equal(maskPersonalData('+32 470 12 34 56'), '[TELEPHONE]');
   assert.equal(maskPersonalData('0032 81 24 60 00'), '[TELEPHONE]');
@@ -44,6 +51,40 @@ test('masque des numéros de téléphone belges', () => {
   assert.equal(maskPersonalData('0470 12 34 56'), '[TELEPHONE]');
   assert.equal(maskPersonalData('081/24.60.00'), '[TELEPHONE]');
   assert.equal(maskPersonalData('+32 470 12 34 56'), '[TELEPHONE]');
+});
+
+// Avant la correction : rien n'était masqué pour ces deux écritures.
+test("masque un téléphone écrit avec un tiret entouré d'espaces ou avec (0)", () => {
+  assert.equal(maskPersonalData('Appelez-moi au 0470 - 12 34 56'), 'Appelez-moi au [TELEPHONE]');
+  assert.equal(maskPersonalData('+32 (0)470 12 34 56'), '[TELEPHONE]');
+});
+
+// Avant la correction : "[TELEPHONE]789012", la fin du numéro restait en clair.
+test("masque en entier un numéro trop long pour être un téléphone", () => {
+  assert.equal(maskPersonalData('0470123456789012'), '[TELEPHONE]');
+});
+
+// Le motif du téléphone est large : on vérifie qu'il laisse les nombres du quotidien tranquilles.
+test('ne prend pas un prix, une année ou un code postal pour un téléphone', () => {
+  for (const text of [
+    "J'ai payé 150 euros le 3 mars 2024",
+    "J'habite au 25 rue de Fer, 5000 Namur",
+    'Je voudrais un rendez-vous lundi à 10h30',
+  ]) {
+    assert.equal(maskPersonalData(text), text);
+  }
+});
+
+test("masque un numéro de carte d'identité, avec ou sans tirets", () => {
+  const { text, types } = maskAndListPersonalData('Ma carte porte le numéro 591-1234567-89');
+  assert.equal(text, 'Ma carte porte le numéro [CARTE_IDENTITE]');
+  assert.deepEqual(types, ['CARTE_IDENTITE']);
+  assert.equal(maskPersonalData('591123456789'), '[CARTE_IDENTITE]');
+});
+
+// Sans règle dédiée placée avant le téléphone, "592-[TELEPHONE]" : masqué en partie, mauvaise étiquette.
+test("un numéro de carte d'identité contenant un 0 n'est pas pris pour un téléphone", () => {
+  assert.deepEqual(maskAndListPersonalData('592-0123456-78'), { text: '[CARTE_IDENTITE]', types: ['CARTE_IDENTITE'] });
 });
 
 test('masque un IBAN avec espaces', () => {

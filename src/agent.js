@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { AgentResultSchema, AssignedTicketSchema, FaqSearchResultSchema } from './schemas.js';
+import { AgentResultSchema, AssignedTicketSchema, FaqSearchResultSchema, QueueStatusSchema } from './schemas.js';
 import { maskAndListPersonalData } from './pii.js';
 import { buildAgentSystemPrompt, wrapCitizenRequest } from './prompt.js';
 import { loadServices } from './data.js';
@@ -16,8 +16,15 @@ import { collectAlerts } from './alerts.js';
 import { extractRequiredDocuments } from './rag/chunks.js';
 
 // Au-delà, on arrête : un agent qui tourne en boucle coûte de l'argent pour rien.
-// Une demande normale en prend 2 ou 3 (chercher, attribuer le ticket, répondre).
+// Une demande normale en prend 2 (chercher dans les fiches et consulter la file, puis répondre), parfois 3,
+// ou 1 seul quand Claude répond sans chercher. Le ticket n'est pas un tour : il est délivré par le code.
 const MAX_TURNS = 5;
+
+// Temps maximum pour traiter une demande entière, tous tours compris. Sans lui, le SDK attend
+// jusqu'à 10 minutes par appel : l'écran abandonne après 30 s (REQUEST_TIMEOUT_MS de public/app.js),
+// mais le serveur continuerait d'appeler Claude, et de payer, pour une réponse que personne ne lira.
+// 25 s : un peu moins que l'écran, pour que ce soit le serveur qui réponde et journalise le coût.
+const AGENT_TIMEOUT_MS = 25_000;
 
 const SYSTEM_PROMPT = buildAgentSystemPrompt(loadServices());
 
@@ -33,6 +40,21 @@ const FALLBACK_CLASSIFICATION = {
   confiance: 0,
   tentative_manipulation: false,
 };
+
+/**
+ * Erreur survenue pendant le traitement d'une demande. Elle garde ce que la demande a déjà
+ * consommé : une demande qui échoue au 2e tour a quand même payé le 1er.
+ */
+export class AgentError extends Error {
+  /**
+   * @param {unknown} cause - l'erreur d'origine, dont on reprend le message
+   * @param {ReturnType<typeof buildMeasures>} measures - tokens, coût et tours au moment de la panne
+   */
+  constructor(cause, measures) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.measures = measures;
+  }
+}
 
 /** Connexion au serveur MCP, créée à la première demande puis réutilisée. */
 let connection = null;
@@ -66,6 +88,12 @@ async function connectToMcpServer() {
     env: { ...getDefaultEnvironment(), ...(process.env.CHROMA_URL && { CHROMA_URL: process.env.CHROMA_URL }) },
   });
   const mcp = new Client({ name: 'borne-agent', version: '0.1.0' });
+  // Si le processus du serveur MCP s'arrête (plantage, manque de mémoire…), on oublie la connexion :
+  // la demande suivante en relancera un. Sans cette ligne, la borne restait en panne ("Not connected")
+  // jusqu'au redémarrage de l'API, et Docker ne la relançait pas puisque l'API, elle, tournait toujours.
+  mcp.onclose = () => {
+    connection = null;
+  };
   await mcp.connect(transport);
 
   const { tools } = await mcp.listTools();
@@ -73,6 +101,7 @@ async function connectToMcpServer() {
     mcp,
     // assign_counter n'est pas proposé à Claude : le ticket n'est délivré qu'après confirmation
     // du citoyen ("J'ai les documents"), par le code (requestTicket), pas par l'IA.
+    // Cette liste sert aussi de contrôle dans runAgent : un outil qui n'y est pas n'est jamais exécuté.
     // Format attendu par l'API Anthropic : MCP appelle "inputSchema" ce qu'elle appelle "input_schema".
     tools: tools
       .filter((t) => t.name !== 'assign_counter')
@@ -84,7 +113,7 @@ async function connectToMcpServer() {
  * Délivre un ticket avec l'outil assign_counter du serveur MCP, sans passer par Claude.
  * Appelé quand le citoyen confirme avoir ses documents : aucun appel payant, réponse immédiate.
  * @param {string} guichet - identifiant déjà validé par TicketRequestSchema (ex : "population")
- * @param {string} motif - affiché sur le ticket et dans les logs du serveur MCP
+ * @param {string} motif - demandé par l'outil ; ni affiché sur le ticket ni enregistré dans les logs (RGPD)
  */
 export async function requestTicket(guichet, motif) {
   const { mcp } = await getConnection();
@@ -130,68 +159,108 @@ export async function runAgent(demande) {
    * @type {Map<string, import('./schemas.js').FoundSheet>}
    */
   const seenSheets = new Map();
+  /**
+   * Attente (en minutes) des guichets dont Claude a consulté la file avec get_queue_status.
+   * @type {Map<string, number>}
+   */
+  const seenWaits = new Map();
   /** @type {import('zod').infer<typeof AgentResultSchema> | null} */
   let result = null;
   let turns = 0;
+  // Un seul compte à rebours pour toute la demande : à son terme, l'appel à Claude en cours est annulé.
+  const deadline = AbortSignal.timeout(AGENT_TIMEOUT_MS);
 
-  while (turns < MAX_TURNS) {
-    turns++;
-    const response = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 2048,
-      system: SYSTEM_PROMPT,
-      tools,
-      messages,
-      // Format imposé à la réponse FINALE ; tant que Claude demande des outils, ce format ne s'applique pas.
-      output_config: { effort: 'low', format: zodOutputFormat(AgentResultSchema) },
-    });
-    usage.input_tokens += response.usage.input_tokens;
-    usage.output_tokens += response.usage.output_tokens;
+  try {
+    while (turns < MAX_TURNS) {
+      turns++;
+      const response = await anthropic.messages.create(
+        {
+          model: MODEL,
+          max_tokens: 2048,
+          system: SYSTEM_PROMPT,
+          tools,
+          messages,
+          // Format imposé à la réponse FINALE ; tant que Claude demande des outils, ce format ne s'applique pas.
+          output_config: { effort: 'low', format: zodOutputFormat(AgentResultSchema) },
+        },
+        { signal: deadline }
+      );
+      usage.input_tokens += response.usage.input_tokens;
+      usage.output_tokens += response.usage.output_tokens;
 
-    // Pas de demande d'outil : c'est la réponse finale.
-    if (response.stop_reason !== 'tool_use') {
-      result = parseResponse(AgentResultSchema, response);
-      break;
-    }
-
-    // Claude demande un ou plusieurs outils : on garde sa demande dans l'historique,
-    // on exécute chaque outil, puis on renvoie tous les résultats dans un seul message.
-    messages.push({ role: 'assistant', content: response.content });
-    const toolResults = [];
-    for (const block of response.content) {
-      if (block.type !== 'tool_use') continue;
-      const output = await runTool(mcp, block);
-      if (output.isError) {
-        // Claude reçoit l'erreur et renvoie vers l'accueil ; sans cette ligne, la panne
-        // (ex : index Chroma absent) ne serait visible nulle part côté serveur.
-        console.error(`Outil ${block.name} en erreur :`, output.text);
-      } else {
-        rememberSheets(block.name, output.text, seenSheets);
+      // Pas de demande d'outil : c'est la réponse finale.
+      if (response.stop_reason !== 'tool_use') {
+        result = parseResponse(AgentResultSchema, response);
+        break;
       }
-      toolResults.push({
-        type: 'tool_result',
-        tool_use_id: block.id,
-        content: output.text,
-        is_error: output.isError,
-      });
+
+      // Claude demande un ou plusieurs outils : on garde sa demande dans l'historique,
+      // on exécute chaque outil, puis on renvoie tous les résultats dans un seul message.
+      messages.push({ role: 'assistant', content: response.content });
+      const toolResults = [];
+      for (const block of response.content) {
+        if (block.type !== 'tool_use') continue;
+        // On n'exécute que les outils proposés à Claude. Ne pas lui montrer assign_counter ne suffit pas :
+        // s'il le demande quand même (un citoyen peut lui souffler le nom), le serveur MCP, lui, l'accepterait.
+        // Le refus est renvoyé à Claude comme une erreur d'outil, et affiché par le console.error ci-dessous.
+        const isOffered = tools.some((tool) => tool.name === block.name);
+        const output = isOffered
+          ? await runTool(mcp, block)
+          : { text: `Outil non autorisé : ${block.name}`, isError: true };
+        if (output.isError) {
+          // Claude reçoit l'erreur et renvoie vers l'accueil ; sans cette ligne, la panne
+          // (ex : index Chroma absent) ne serait visible nulle part côté serveur.
+          console.error(`Outil ${block.name} en erreur :`, output.text);
+        } else {
+          rememberSheets(block.name, output.text, seenSheets);
+          rememberWait(block.name, output.text, seenWaits);
+        }
+        toolResults.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: output.text,
+          is_error: output.isError,
+        });
+      }
+      messages.push({ role: 'user', content: toolResults });
     }
-    messages.push({ role: 'user', content: toolResults });
+  } catch (error) {
+    // Panne en cours de route (Claude surchargé, serveur MCP arrêté…) : les tours déjà faits
+    // sont payés. L'erreur repart avec les mesures, pour que le serveur journalise le coût réel.
+    // Délai dépassé : le SDK dit seulement "Request was aborted", on écrit la vraie raison dans les logs.
+    const cause = deadline.aborted ? new Error(`Délai de ${AGENT_TIMEOUT_MS / 1000} s dépassé`) : error;
+    throw new AgentError(cause, buildMeasures(usage, turns));
   }
 
+  const final = finalizeResult(result, seenSheets);
   return {
-    ...finalizeResult(result, seenSheets),
+    ...final,
+    // Comme la source et les documents, l'attente vient de l'outil, jamais du texte de Claude.
+    waitMinutes: findWaitMinutes(final.classification, seenWaits),
     // Calculées sur la réponse BRUTE de Claude : si finalizeResult la remplace par le repli,
     // un signalement de manipulation ne doit pas disparaître pour autant.
     alerts: collectAlerts({ request: demande, maskedTypes, classification: result?.classification ?? null }),
     // Types masqués (ex : ["EMAIL"]), jamais les données : l'écran prévient le citoyen.
     maskedTypes,
+    ...buildMeasures(usage, turns),
+    failed: result === null,
+  };
+}
+
+/**
+ * Ce qu'une demande a consommé : tokens, coût en dollars et nombre de tours de la boucle.
+ * Dans une fonction à part pour que le suivi des coûts soit calculé au même endroit,
+ * que la demande réussisse ou non.
+ * @param {{ input_tokens: number, output_tokens: number }} usage - tokens additionnés sur tous les tours
+ * @param {number} turns - nombre d'appels à Claude
+ */
+function buildMeasures(usage, turns) {
+  return {
     model: MODEL,
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
     cost: calculateCost(MODEL, usage),
-    attempts: turns,
     claudeCalls: turns,
-    failed: result === null,
   };
 }
 
@@ -205,6 +274,31 @@ function rememberSheets(toolName, outputText, seenSheets) {
   if (toolName !== 'search_faq') return;
   // Ce que renvoie l'outil entre dans le programme : validé par Zod comme le reste.
   for (const sheet of FaqSearchResultSchema.parse(JSON.parse(outputText))) seenSheets.set(sheet.url, sheet);
+}
+
+/**
+ * Retient l'attente renvoyée par get_queue_status, par guichet.
+ * @param {string} toolName
+ * @param {string} outputText - JSON renvoyé par l'outil
+ * @param {Map<string, number>} seenWaits - complété avec l'attente du guichet consulté
+ */
+function rememberWait(toolName, outputText, seenWaits) {
+  if (toolName !== 'get_queue_status') return;
+  // Ce que renvoie l'outil entre dans le programme : validé par Zod comme le reste.
+  const status = QueueStatusSchema.parse(JSON.parse(outputText));
+  seenWaits.set(status.guichet, status.attenteMoyenneMinutes);
+}
+
+/**
+ * Attente à annoncer au citoyen avant qu'il prenne son ticket : celle du guichet retenu,
+ * et seulement si Claude a consulté sa file. Sinon null : l'écran n'affiche rien plutôt qu'un chiffre inventé.
+ * @param {import('./schemas.js').Classification} classification - après finalizeResult
+ * @param {Map<string, number>} seenWaits - attentes renvoyées par get_queue_status, par guichet
+ * @returns {number | null} en minutes
+ */
+export function findWaitMinutes(classification, seenWaits) {
+  if (classification.issue !== 'guichet' || classification.guichet === null) return null;
+  return seenWaits.get(classification.guichet) ?? null;
 }
 
 /**

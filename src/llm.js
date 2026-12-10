@@ -14,6 +14,7 @@ if (!hasPrice(MODEL)) {
 
 // La clé ANTHROPIC_API_KEY est lue dans l'environnement. Le SDK relance déjà
 // lui-même les erreurs réseau et les surcharges (2 fois) : on n'a pas à le refaire.
+// Le temps maximum d'une demande est fixé par l'agent (AGENT_TIMEOUT_MS dans agent.js).
 export const anthropic = new Anthropic();
 
 /**

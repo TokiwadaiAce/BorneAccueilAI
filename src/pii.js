@@ -1,8 +1,8 @@
 // @ts-check
 
 // Chaque règle = un motif (regex) et l'étiquette qui le remplace.
-// L'ordre compte : on traite d'abord les formats les plus précis (IBAN, email, registre national),
-// et le téléphone en dernier car son motif est le plus large.
+// L'ordre compte : on traite d'abord les formats les plus précis (IBAN, email, registre national,
+// carte d'identité), et le téléphone en dernier car son motif est le plus large.
 const RULES = [
   {
     name: 'IBAN',
@@ -24,13 +24,29 @@ const RULES = [
     // Ex : 85.07.30-033.28, 85-07-30-033-28, 85/07/30-033/28, 85 07 30 033 28 ou 85073003328.
     // Les séparateurs sont tous acceptés car la reconnaissance vocale écrit souvent des espaces,
     // et la barre oblique parce qu'on écrit souvent la date de naissance (le début du numéro) ainsi.
-    pattern: /\b\d{2}[.\-/ ]?\d{2}[.\-/ ]?\d{2}[.\-/ ]?\d{3}[.\-/ ]?\d{2}\b/g,
+    // {0,3} : jusqu'à 3 caractères de séparation, pour accepter un tiret entouré d'espaces
+    // ("85.07.30 - 033.28"), qui partait en clair avec un seul caractère autorisé.
+    pattern: /\b\d{2}[.\-/ ]{0,3}\d{2}[.\-/ ]{0,3}\d{2}[.\-/ ]{0,3}\d{3}[.\-/ ]{0,3}\d{2}\b/g,
     label: '[REGISTRE_NATIONAL]',
+  },
+  {
+    name: 'identity card number',
+    // Numéro de la carte d'identité belge : 12 chiffres en groupes 3-7-2. Ex : 591-1234567-89.
+    // Avant le téléphone : sinon un numéro de carte contenant un 0 serait masqué en partie,
+    // et sous la mauvaise étiquette. Contrepartie assumée : tout nombre de 12 chiffres est masqué.
+    pattern: /\b\d{3}[.\- ]?\d{7}[.\- ]?\d{2}\b/g,
+    label: '[CARTE_IDENTITE]',
   },
   {
     name: 'phone',
     // Numéros belges : 0470 12 34 56, 081/24.60.00, +32 470 12 34 56, 0032 81 24 60 00
-    pattern: /(?:\+32|0032|0)[\s./-]?\d(?:[\s./-]?\d){7,8}/g,
+    // Entre deux chiffres, jusqu'à 3 caractères de séparation, parenthèses comprises :
+    // "0470 - 12 34 56" et "+32 (0)470 12 34 56" partaient en clair.
+    // \d* à la fin : si le numéro est trop long, ses derniers chiffres sont masqués avec lui
+    // au lieu de rester en clair derrière l'étiquette.
+    // Contrepartie assumée (dans le doute, on masque) : une suite de chiffres qui commence par 0,
+    // comme "08.30 - 12.00 / 13.30", peut être prise pour un téléphone.
+    pattern: /(?:\+32|0032|0)[\s./()-]{0,3}\d(?:[\s./()-]{0,3}\d){7,8}\d*/g,
     label: '[TELEPHONE]',
   },
 ];
@@ -38,7 +54,9 @@ const RULES = [
 /**
  * Remplace les données personnelles d'un texte par des étiquettes.
  * À appeler AVANT d'envoyer le texte au LLM : les données masquées ne quittent jamais la borne.
- * Limite connue : les noms et prénoms ne sont pas masqués.
+ * Limites connues : les noms, prénoms et adresses postales ne sont pas masqués, ni les numéros
+ * écrits en lettres ou les emails déguisés ("arobase"). À l'inverse, une date suivie d'un nombre
+ * ("01.02.2024 10h") peut être prise pour un téléphone.
  * @param {string} text
  * @returns {string}
  */

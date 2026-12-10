@@ -12,16 +12,16 @@ const DEFAULT_LOG_FILE = fileURLToPath(new URL('../logs/requests.log', import.me
  * @property {'ticket'} [event] - "ticket" pour POST /ticket ; absent pour une demande (POST /demande)
  * @property {string} [model] - absent pour un ticket (aucun appel à Claude)
  * @property {number} latencyMs
- * @property {number} [inputTokens] - absents si l'API Claude n'a pas répondu du tout
+ * @property {number} [inputTokens] - absents si la demande a échoué avant tout appel à Claude (serveur MCP injoignable)
  * @property {number} [outputTokens]
  * @property {number} [cost] - en dollars
- * @property {number} [attempts] - tentatives (pour l'agent : nombre de tours de la boucle)
- * @property {number} [claudeCalls] - nombre d'appels à Claude pour cette demande
+ * @property {number} [claudeCalls] - nombre d'appels à Claude pour cette demande (un par tour de la boucle de l'agent)
  * @property {string | null} [source] - URL de la fiche utilisée, le cas échéant
  * @property {string} [ticket] - numéro de ticket délivré par assign_counter (ligne "ticket")
  * @property {string[]} [alerts] - codes d'alerte de sécurité (alerts.js), jamais le texte de la demande
  * @property {string} [issue] - absent si la demande a échoué
  * @property {string | null} [guichet]
+ * @property {number} [confiance] - de 0 à 1, annoncée par Claude ; 0 si le code a remplacé sa réponse par le renvoi à l'accueil
  * @property {string} [error] - message d'erreur si la demande a échoué
  */
 

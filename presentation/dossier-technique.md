@@ -131,7 +131,7 @@ flowchart TB
 ### Le trajet d'une demande
 
 1. **Validation** : la demande doit faire de 1 à 500 caractères.
-2. **Masquage** : numéros de registre national, IBAN, emails et téléphones sont remplacés par des étiquettes (`[EMAIL]`…). Ces données ne quittent jamais la borne.
+2. **Masquage** : numéros de registre national, de carte d'identité, IBAN, emails et téléphones sont remplacés par des étiquettes (`[EMAIL]`…). Ces données ne quittent jamais la borne.
 3. **Balisage** : la demande est placée entre balises et ses chevrons sont retirés. Pour le modèle, c'est une donnée à traiter, jamais une instruction.
 4. **Raisonnement de l'agent** : le modèle reçoit ses consignes, la demande et la liste de ses outils. Le plus souvent, il demande une recherche dans les fiches ; le programme l'exécute et lui renvoie les fiches trouvées.
 5. **Réponse structurée** : la réponse finale est un JSON dont le format est imposé, puis revalidé.
@@ -190,7 +190,7 @@ flowchart TB
 
 | Technologie | Rôle | Pourquoi ce choix |
 | --- | --- | --- |
-| **`node:test`** | 82 tests unitaires | Intégré à Node, aucune dépendance |
+| **`node:test`** | 94 tests unitaires | Intégré à Node, aucune dépendance |
 | **Golden dataset** | Mesure de la qualité des réponses du modèle | Un modèle de langage se mesure sur des cas réels, il ne se teste pas comme du code classique |
 | **Docker Compose** | Lancement de Chroma, de l'indexation et de l'API, dans l'ordre | Une seule commande, sur n'importe quel ordinateur |
 | **Journaux JSON Lines** | Une ligne par demande | Ajout en fin de fichier, lecture et calcul des coûts faciles |
@@ -259,10 +259,10 @@ Conventions : code en anglais (fichiers, fonctions, variables), commentaires et 
 | Outil | Rôle | Utilisé par |
 | --- | --- | --- |
 | `search_faq` | Cherche dans les fiches et renvoie jusqu'à 3 fiches complètes, avec leur URL | L'agent |
-| `get_queue_status` | Donne le nombre de personnes en attente et l'attente moyenne d'un guichet | L'agent |
+| `get_queue_status` | Donne le nombre de personnes en attente et l'attente moyenne d'un guichet. L'attente est affichée au citoyen avant qu'il prenne son ticket | L'agent |
 | `assign_counter` | Attribue un numéro de ticket et une attente estimée | Le programme seul, après confirmation du citoyen |
 
-Les paramètres de chaque outil sont validés (par exemple, seuls les 5 guichets existants sont acceptés). Le serveur MCP ne reçoit pas la clé de l'API du modèle.
+Les paramètres de chaque outil sont validés (par exemple, seuls les 5 guichets existants sont acceptés). L'agent ne peut exécuter que les deux outils qui lui sont proposés : s'il en demande un autre, le programme refuse. Le serveur MCP ne reçoit pas la clé de l'API du modèle.
 
 ### L'API
 
@@ -337,6 +337,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 - **Commande système** : le texte à lire est transmis à Piper sans passer par un shell.
 - **Affichage** : l'écran n'interprète jamais un texte comme du HTML (protection contre le XSS).
 - **Conteneur** : l'API ne tourne pas avec les droits d'administrateur.
+- **Réseau** : la base Chroma, qui n'a pas de mot de passe, n'est joignable que depuis le PC lui-même et depuis l'API ; seule l'API est visible du réseau local.
 
 ### Protection des données (RGPD)
 
@@ -361,7 +362,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 
 ### Tests unitaires
 
-**82 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
+**94 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
 
 - le masquage des données personnelles, avec de nombreux formats ;
 - la validation des requêtes et des réponses du modèle (réponse coupée, texte non JSON, règle de cohérence non respectée) ;
@@ -458,10 +459,11 @@ Un exemple d'amélioration mesurée : la demande « Je viens d'emménager dans l
 - **Variabilité** : une même phrase ne donne pas toujours la même issue.
 - **Recherche imparfaite** : une demande formulée très loin du texte des fiches peut faire remonter une fiche voisine ; l'agent préfère alors renvoyer vers l'accueil plutôt qu'inventer.
 - **Texte de la réponse** : le programme vérifie que la source existe, pas que chaque phrase en soit fidèlement tirée.
-- **Masquage partiel** : les noms et les numéros écrits en lettres ne sont pas masqués.
+- **Masquage partiel** : les noms, les adresses postales et les numéros écrits en lettres ne sont pas masqués. À l'inverse, une date suivie d'un nombre peut être masquée à tort comme un téléphone.
 - **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique, pas pour une API ouverte sur Internet.
+- **API sans authentification** : ni mot de passe ni limite de débit ; une machine du même réseau local peut envoyer des demandes, payées avec la clé. À ajouter avant une mise en service réelle.
 - **Ressources** : le modèle d'embedding occupe environ 1,4 Go de mémoire ; l'image Docker pèse environ 2,3 Go.
-- **Données simulées** : files d'attente fixes, une seule borne, compteur de tickets remis à zéro au redémarrage.
+- **Données simulées** : files d'attente fixes, une seule borne, compteur de tickets remis à zéro au redémarrage. Le ticket est affiché et lu, pas imprimé : l'imprimante d'une vraie borne est hors périmètre.
 - **Voix** : reconnaissance vocale uniquement dans Chrome et Edge, avec une connexion Internet ; voix de synthèse française, pas belge.
 - **Langue** : français uniquement.
 
@@ -510,7 +512,7 @@ La borne est ensuite accessible sur <http://localhost:3000>. Le détail (dévelo
 
 | Commande | Rôle |
 | --- | --- |
-| `npm test` | Lance les 82 tests unitaires (gratuit) |
+| `npm test` | Lance les 94 tests unitaires (gratuit) |
 | `npm run eval` | Évalue l'agent sur le golden dataset (environ 0,03 $) |
 | `npm run ingest` | Réindexe les fiches après une modification |
 
