@@ -192,7 +192,7 @@ Le détail de cette mesure (questions posées, résultats par modèle, choix du 
 
 | Technologie | Rôle | Pourquoi ce choix |
 | --- | --- | --- |
-| **`node:test`** | 94 tests unitaires | Intégré à Node, aucune dépendance |
+| **`node:test`** | 101 tests unitaires | Intégré à Node, aucune dépendance |
 | **Golden dataset** | Mesure de la qualité des réponses du modèle | Un modèle de langage se mesure sur des cas réels, il ne se teste pas comme du code classique |
 | **Docker Compose** | Lancement de Chroma, de l'indexation et de l'API, dans l'ordre | Une seule commande, sur n'importe quel ordinateur |
 | **Image Docker `node:22-slim`** | Image de l'API et de l'indexation | Pas `alpine` : le moteur qui exécute le modèle d'embedding (onnxruntime) a besoin de la glibc. Le modèle d'embedding et Piper sont intégrés à l'image : rien à télécharger le jour de la démonstration |
@@ -238,6 +238,7 @@ Le projet n'a que **six dépendances** : le SDK d'Anthropic, le SDK MCP, le clie
 ├── data/          fichier des guichets, files simulées, 20 fiches démarches
 ├── src/
 │   ├── server.js      API Express
+│   ├── access.js      clé d'accès portée par le QR code
 │   ├── agent.js       agent : masquage, boucle d'outils, contrôles, ticket
 │   ├── mcp/server.js  serveur MCP et ses trois outils
 │   ├── rag/           découpage, indexation, embeddings, recherche
@@ -276,6 +277,8 @@ Les paramètres de chaque outil sont validés (par exemple, seuls les 5 guichets
 | `POST /speak` | Renvoie la lecture audio d'un texte |
 | `GET /services` | Renvoie le nom, le lieu et les horaires des guichets |
 | `GET /health` | Indique que le serveur fonctionne |
+
+Quand une clé d'accès est configurée (`ACCESS_KEY`), toutes les routes sauf `/health` exigent cette clé ou le cookie qui la remplace ; sinon l'API répond par une erreur 401, sans appeler le modèle (voir § 8).
 
 ---
 
@@ -340,7 +343,8 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 - **Commande système** : le texte à lire est transmis à Piper sans passer par un shell.
 - **Affichage** : l'écran n'interprète jamais un texte comme du HTML (protection contre le XSS).
 - **Conteneur** : l'API ne tourne pas avec les droits d'administrateur.
-- **Réseau** : la base Chroma, qui n'a pas de mot de passe, n'est joignable que depuis le PC lui-même et depuis l'API ; seule l'API est visible du réseau local.
+- **Accès** : pour la démonstration, la borne est publiée sur Internet en HTTPS (Tailscale Funnel), afin que le jury l'ouvre en scannant un QR code avec ses propres appareils. L'adresse du QR code contient une clé (`?cle=…`). Au premier passage, le serveur la range dans un cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, valable 12 heures), puis redirige vers l'accueil pour que la clé ne reste pas dans la barre d'adresse. Sans clé ni cookie, toute requête reçoit une erreur 401, avant tout appel au modèle ; seule la route `/health` reste ouverte. La clé est comparée en temps constant et vérifiée au démarrage (16 caractères au minimum). Alternatives écartées : l'authentification HTTP Basic (il faudrait taper un mot de passe) et un accès réservé au réseau privé Tailscale (les appareils du jury n'en font pas partie).
+- **Réseau** : la base Chroma, qui n'a pas de mot de passe, n'est joignable que depuis le PC lui-même et depuis l'API ; seule l'API est publiée, derrière la clé d'accès.
 
 ### Protection des données (RGPD)
 
@@ -365,12 +369,13 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 
 ### Tests unitaires
 
-**94 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
+**101 tests**, exécutés en quelques secondes, sans clé d'API ni base de données, donc sans coût. Ils couvrent :
 
 - le masquage des données personnelles, avec de nombreux formats ;
 - la validation des requêtes et des réponses du modèle (réponse coupée, texte non JSON, règle de cohérence non respectée) ;
 - les contrôles de l'agent (source inventée, fiche d'un autre guichet, documents remplacés par ceux de la fiche) ;
 - le serveur MCP, lancé comme un vrai processus ;
+- le contrôle d'accès (bonne ou mauvaise clé, cookie présent ou absent, borne sans clé) ;
 - les consignes (chaque guichet présent, fausse balise neutralisée) ;
 - le découpage des fiches et le format des 20 fiches réelles ;
 - le calcul du coût, les journaux, les alertes, les règles de notation et la cohérence du golden dataset.
@@ -470,8 +475,8 @@ Un exemple d'amélioration mesurée : la demande « Je viens d'emménager dans l
 - **Recherche imparfaite** : une demande formulée très loin du texte des fiches peut faire remonter une fiche voisine ; l'agent préfère alors renvoyer vers l'accueil plutôt qu'inventer.
 - **Texte de la réponse** : le programme vérifie que la source existe, pas que chaque phrase en soit fidèlement tirée.
 - **Masquage partiel** : les noms, les adresses postales et les numéros écrits en lettres ne sont pas masqués. À l'inverse, une date suivie d'un nombre peut être masquée à tort comme un téléphone.
-- **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique, pas pour une API ouverte sur Internet. La borne fait aussi confiance au citoyen quand il dit avoir ses documents.
-- **API sans authentification** : ni mot de passe ni limite de débit ; une machine du même réseau local peut envoyer des demandes, payées avec la clé. À ajouter avant une mise en service réelle.
+- **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique ; sur Internet, seule la clé d'accès limite qui peut en demander un. La borne fait aussi confiance au citoyen quand il dit avoir ses documents.
+- **Accès par une clé partagée** : pendant la démonstration, l'API est publique sur Internet et protégée par une seule clé, la même pour tous, portée par une adresse. Quiconque voit le QR code (ou sa photo) peut entrer, et on ne peut pas retirer l'accès à une personne sans changer la clé de tout le monde. Il n'y a ni comptes ni limite de débit : une personne qui a la clé peut envoyer autant de demandes qu'elle veut, payées avec la clé de l'API (la limite de dépenses fixée chez Anthropic reste le dernier garde-fou). Sans clé configurée, la borne démarre sans protection, avec un avertissement. À renforcer avant une mise en service réelle.
 - **Ressources** : le modèle d'embedding occupe environ 1,4 Go de mémoire ; sur un ordinateur de 8 Go, il faut fermer les applications gourmandes, sinon son chargement échoue. L'image Docker pèse environ 2,3 Go.
 - **Temps de réponse** : environ 3 secondes par demande avec l'agent, contre 2 avec l'ancien workflow fixe.
 - **Horaires écrits deux fois** : dans le fichier des guichets et dans la fiche des horaires. En changer un impose de changer l'autre, puis de relancer l'indexation.
@@ -518,13 +523,13 @@ cd BorneAccueilAI
 docker compose up -d --build
 ```
 
-La borne est ensuite accessible sur <http://localhost:3000>. Le détail (développement sans Docker, problèmes fréquents) se trouve dans le [README](../README.md).
+La borne est ensuite accessible sur <http://localhost:3000>. Si une clé d'accès est renseignée dans `.env` (`ACCESS_KEY`), il faut l'ouvrir avec `?cle=<clé>` à la fin de l'adresse : c'est ce que fait le QR code. Le détail (développement sans Docker, problèmes fréquents) se trouve dans le [README](../README.md).
 
 ### Commandes utiles
 
 | Commande | Rôle |
 | --- | --- |
-| `npm test` | Lance les 94 tests unitaires (gratuit) |
+| `npm test` | Lance les 101 tests unitaires (gratuit) |
 | `npm run eval` | Évalue l'agent sur le golden dataset (environ 0,03 $) |
 | `npm run ingest` | Réindexe les fiches après une modification |
 

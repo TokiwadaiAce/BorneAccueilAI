@@ -9,21 +9,36 @@ import { AgentError, runAgent, requestTicket } from './agent.js';
 import { loadServices } from './data.js';
 import { MODEL } from './llm.js';
 import { logRequest } from './logger.js';
+import { accessGuard, isUsableKey } from './access.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
 
+// Clé d'accès portée par le QR code (voir access.js). Vide ou absente : borne sans protection,
+// pour le développement local. La ligne "ACCESS_KEY=" de .env.example donne une chaîne vide.
+const ACCESS_KEY = process.env.ACCESS_KEY ?? '';
+// Vérifiée dès le démarrage, comme le modèle dans llm.js : avec une clé mal formée, le cookie
+// serait illisible et personne n'entrerait. Mieux vaut le découvrir ici que devant le jury.
+if (ACCESS_KEY && !isUsableKey(ACCESS_KEY)) {
+  throw new Error('ACCESS_KEY invalide : au moins 16 caractères, seulement lettres, chiffres, "-" et "_"');
+}
+
 const app = express();
+
+// Permet de vérifier que le serveur tourne (utile plus tard pour Docker).
+// Déclarée AVANT le contrôle d'accès : elle reste ouverte, car elle ne révèle rien et ne coûte rien.
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+// Contrôle d'accès : tout ce qui est déclaré SOUS cette ligne exige la clé ou le cookie.
+// Il passe donc avant express.static, sinon la page de la borne resterait publique.
+app.use(accessGuard(ACCESS_KEY));
 
 // Limite de taille : une demande fait au plus 500 caractères, inutile d'accepter plus.
 app.use(express.json({ limit: '10kb' }));
 // Page de test de la borne (public/index.html), servie à l'adresse http://localhost:3000/
 // (chemin calculé depuis ce fichier, comme dans data.js, pour ne pas dépendre du dossier de lancement)
 app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
-
-// Permet de vérifier que le serveur tourne (utile plus tard pour Docker).
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
-});
 
 // Nom, lieu et horaires des guichets, pour que l'écran affiche "Population, Espace Citoyens, guichet 1"
 // et pas seulement l'identifiant "population". Informations publiques, lues dans services.json :
@@ -147,4 +162,10 @@ app.use(
 
 app.listen(PORT, () => {
   console.log(`Borne disponible sur http://localhost:${PORT}`);
+  if (ACCESS_KEY) {
+    // La clé elle-même n'est jamais affichée : les sorties du terminal peuvent être partagées ou filmées.
+    console.log('Accès protégé : ouvrir la borne avec ?cle=<ACCESS_KEY> (adresse du QR code).');
+  } else {
+    console.warn('ATTENTION : ACCESS_KEY absente, la borne tourne SANS protection. Ne pas l\'exposer sur Internet.');
+  }
 });

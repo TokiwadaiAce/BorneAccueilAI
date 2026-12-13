@@ -8,7 +8,8 @@ services:
     build: .
     ports:
       # Ouvert à tout le réseau local, pour pouvoir afficher la borne sur un autre appareil.
-      # Limite assumée : l'API n'a ni mot de passe ni limite de débit.
+      # Protection : clé d'accès ACCESS_KEY, lue dans .env (voir src/access.js). Sans elle, l'API est
+      # ouverte à tous. Limite assumée : une seule clé partagée, et pas de limite de débit.
       - "3000:3000"
     # Les variables (dont la clé API) sont lues dans .env au LANCEMENT : elles ne sont jamais dans l'image.
     env_file: .env
