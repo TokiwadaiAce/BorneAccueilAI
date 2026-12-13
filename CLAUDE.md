@@ -6,7 +6,7 @@ Projet de fin de formation, réalisé seul par Dylan (étudiant) et défendu dev
 Une borne vocale pour l'accueil de l'hôtel de ville de **Blancherive** (ville fictive, données inspirées de namur.be).
 Le citoyen formule sa demande ; l'IA répond aux questions simples (avec la source) ou délivre un ticket pour le bon guichet avec les documents à présenter.
 
-Documents de référence : `presentation/onepager.md` (présentation) et `presentation/dossier-technique.md` (architecture, choix techniques, mesures, limites). Le plan d'origine et son ordre de coupe sont dans `notes/plan-de-realisation.md`.
+Documents de référence : `presentation/onepager.md` (présentation) et `presentation/dossier-technique.md` (architecture, choix techniques, mesures, limites).
 
 ## Règle n°1 : le code doit pouvoir être défendu à l'oral
 
@@ -19,7 +19,7 @@ Documents de référence : `presentation/onepager.md` (présentation) et `presen
 
 ## Stack
 
-- JavaScript (Node.js 20+), ES modules (`"type": "module"`)
+- JavaScript (Node.js 22, celui de l'image Docker ; 20 au minimum), ES modules (`"type": "module"`)
 - Claude via `@anthropic-ai/sdk` (Haiku d'abord)
 - Zod v4 pour valider toutes les données structurées (réponses du LLM comprises)
 - Express pour l'API, Chroma pour le RAG, `@modelcontextprotocol/sdk` (stdio) pour les outils
@@ -42,5 +42,9 @@ Sortie JSON validée, RAG avec citation, serveur MCP, masquage des données pers
 
 ## Commandes
 
-- `npm test` : lance les tests (`node --test`)
-- D'autres commandes seront ajoutées au fur et à mesure (démarrage API, ingestion, évaluation, Docker).
+- `npm test` : lance les tests (`node --test`), sans clé API ni Chroma
+- `npm start` : lance l'API et l'écran de la borne (port 3000)
+- `npm run ingest` : réindexe les fiches de `data/faq/` dans Chroma
+- `npm run eval` : évalue l'agent sur le golden dataset (appels payants à Claude, environ 0,03 $)
+- `npm run hello` : vérifie la clé API avec un seul appel à Claude
+- `docker compose up -d --build` : construit l'image, lance Chroma, indexe les fiches, puis lance l'API
