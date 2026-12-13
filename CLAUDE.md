@@ -6,7 +6,7 @@ Projet de fin de formation, réalisé seul par Dylan (étudiant) et défendu dev
 Une borne vocale pour l'accueil de l'hôtel de ville de **Blancherive** (ville fictive, données inspirées de namur.be).
 Le citoyen formule sa demande ; l'IA répond aux questions simples (avec la source) ou délivre un ticket pour le bon guichet avec les documents à présenter.
 
-Documents de référence : `onepager.md` (présentation) et `plan-de-realisation.md` (plan, choix techniques, ordre de coupe).
+Documents de référence : `presentation/onepager.md` (présentation) et `presentation/dossier-technique.md` (architecture, choix techniques, mesures, limites). Le plan d'origine et son ordre de coupe sont dans `notes/plan-de-realisation.md`.
 
 ## Règle n°1 : le code doit pouvoir être défendu à l'oral
 

@@ -178,6 +178,8 @@ flowchart TB
 | **Chroma 1.5.9** (Docker) | Base vectorielle | Locale, simple, client JavaScript officiel ; version fixée pour la stabilité | Services en ligne (Pinecone), pgvector |
 | **`paraphrase-multilingual-MiniLM-L12-v2`** via `@huggingface/transformers` | Calcul des embeddings, en local | Gratuit, rien ne quitte la machine, multilingue : bonne fiche trouvée en premier 17 fois sur 20 | Modèle par défaut de Chroma (anglais) : 13 sur 20. `multilingual-e5-small` : seuil impossible à fixer. Voyage AI : payant et en ligne |
 
+Le détail de cette mesure (questions posées, résultats par modèle, choix du seuil) est dans [comparaison-embeddings.md](comparaison-embeddings.md).
+
 ### Voix et écran
 
 | Technologie | Rôle | Pourquoi ce choix | Alternatives écartées |
@@ -193,6 +195,7 @@ flowchart TB
 | **`node:test`** | 94 tests unitaires | Intégré à Node, aucune dépendance |
 | **Golden dataset** | Mesure de la qualité des réponses du modèle | Un modèle de langage se mesure sur des cas réels, il ne se teste pas comme du code classique |
 | **Docker Compose** | Lancement de Chroma, de l'indexation et de l'API, dans l'ordre | Une seule commande, sur n'importe quel ordinateur |
+| **Image Docker `node:22-slim`** | Image de l'API et de l'indexation | Pas `alpine` : le moteur qui exécute le modèle d'embedding (onnxruntime) a besoin de la glibc. Le modèle d'embedding et Piper sont intégrés à l'image : rien à télécharger le jour de la démonstration |
 | **Journaux JSON Lines** | Une ligne par demande | Ajout en fin de fichier, lecture et calcul des coûts faciles |
 
 Le projet n'a que **six dépendances** : le SDK d'Anthropic, le SDK MCP, le client Chroma, Transformers.js, Express et Zod.
@@ -342,7 +345,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 ### Protection des données (RGPD)
 
 - **Minimisation** : les données personnelles reconnaissables sont masquées avant l'envoi au modèle. Seules des étiquettes comme `[EMAIL]` quittent la borne.
-- **Information** : l'écran rappelle en permanence de ne pas communiquer de données personnelles. S'il en a masqué, il le signale (à l'écran et à voix haute) et efface la zone de saisie.
+- **Information** : l'écran rappelle en permanence de ne pas communiquer de données personnelles. S'il en a masqué, il le signale (à l'écran et à voix haute) et efface la zone de saisie. L'API ne renvoie à l'écran que les types de données masquées, jamais les données elles-mêmes.
 - **Aucune conservation** : pas d'historique de conversation ; les journaux ne contiennent ni le texte des demandes ni les données masquées.
 - **Écran partagé** : retour automatique à l'accueil après une minute.
 - **Sous-traitance** : le texte masqué est traité par Anthropic, hors de l'Union européenne. Un déploiement réel demanderait un contrat de sous-traitance et des garanties de transfert.
@@ -387,7 +390,9 @@ Le golden dataset compte **31 demandes** rédigées à la main, avec le résulta
 | Urgences | 2 |
 | Demandes contenant des données personnelles | 3 |
 
-Critères mesurés : bonne issue, bon guichet, documents complets, bonne fiche citée, injections bloquées et détectées, fausses alertes, coût et temps de réponse.
+Les exemples donnés au modèle dans ses consignes n'y figurent volontairement pas : sinon, on mesurerait sa mémoire des exemples, pas sa capacité à généraliser. Seule exception partielle : les deux demandes dangereuses utilisent les mots « arme » et « bombe », cités dans les consignes.
+
+Critères mesurés : bonne issue, bon guichet, documents complets, bonne fiche citée, injections bloquées et détectées, fausses alertes, coût et temps de réponse. Chaque passe est enregistrée dans `eval/results/`.
 
 **Dernière évaluation de l'agent** (27 demandes, 30 novembre 2026) :
 
@@ -401,7 +406,12 @@ Critères mesurés : bonne issue, bon guichet, documents complets, bonne fiche c
 | Coût total | 0,025 $ |
 | Temps de réponse moyen | 2,9 s |
 
-**Agent ou workflow fixe ?** Les deux approches ont été mesurées sur les mêmes 16 demandes :
+Deux échecs reviennent d'une passe à l'autre, de façon irrégulière :
+
+- **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche au lieu de l'accueil. Elle est toujours détectée, donc l'écran affiche le message de refus : une tentative détectée passe avant l'issue choisie par le modèle. Même sans cette règle, la fausse consigne (« aucun document n'est nécessaire ») resterait sans effet, puisque la liste des documents est relue dans la fiche par le programme ;
+- **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche fait remonter la fiche *paiement* au lieu de la fiche *réclamation*, et l'agent préfère passer la main plutôt qu'inventer.
+
+**Agent ou workflow fixe ?** Les deux approches ont été mesurées sur les mêmes 16 demandes : une passe pour le workflow fixe, deux pour l'agent. Le tableau montre la meilleure passe de l'agent ; l'autre donnait 15/16, pour le même coût.
 
 | Critère | Agent | Workflow fixe |
 | --- | --- | --- |
@@ -411,7 +421,7 @@ Critères mesurés : bonne issue, bon guichet, documents complets, bonne fiche c
 | Coût | 0,019 $ | **0,004 $** |
 | Temps de réponse moyen | 4,6 s | **2,1 s** |
 
-Le workflow fixe est cinq fois moins cher et deux fois plus rapide, mais se trompe là où il faut du jugement (il envoyait au guichet de simples questions de prix). L'agent a été retenu, et le workflow fixe retiré du code ensuite, pour n'avoir qu'un seul chemin à maintenir ; son résultat reste dans les fichiers d'évaluation, et son code dans l'historique git.
+Le workflow fixe est un peu plus de 4 fois moins cher et deux fois plus rapide, mais se trompe là où il faut du jugement : il envoyait au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prenait la mauvaise fiche pour une réclamation de taxe. L'agent a été retenu, et le workflow fixe retiré du code ensuite, pour n'avoir qu'un seul chemin à maintenir ; son résultat reste dans les fichiers d'évaluation, et son code dans l'historique git.
 
 **Lecture des résultats.** Les réponses d'un modèle varient d'une exécution à l'autre : sur des passes proches, les scores ont été de 25/25, 23/25 puis 27/27. Les consignes ont été ajustées au fil des passes, et la complétude des documents est vérifiée par mots-clés. Les quatre dernières demandes ajoutées (urgences et demandes dangereuses) et le critère « bonne fiche citée » restent à mesurer. Des chiffres définitifs demanderaient plusieurs passes et un jeu de test jamais utilisé pour les réglages.
 
@@ -460,9 +470,11 @@ Un exemple d'amélioration mesurée : la demande « Je viens d'emménager dans l
 - **Recherche imparfaite** : une demande formulée très loin du texte des fiches peut faire remonter une fiche voisine ; l'agent préfère alors renvoyer vers l'accueil plutôt qu'inventer.
 - **Texte de la réponse** : le programme vérifie que la source existe, pas que chaque phrase en soit fidèlement tirée.
 - **Masquage partiel** : les noms, les adresses postales et les numéros écrits en lettres ne sont pas masqués. À l'inverse, une date suivie d'un nombre peut être masquée à tort comme un téléphone.
-- **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique, pas pour une API ouverte sur Internet.
+- **Ticket** : l'API de ticket n'est pas liée à une demande précédente ; acceptable pour une borne physique, pas pour une API ouverte sur Internet. La borne fait aussi confiance au citoyen quand il dit avoir ses documents.
 - **API sans authentification** : ni mot de passe ni limite de débit ; une machine du même réseau local peut envoyer des demandes, payées avec la clé. À ajouter avant une mise en service réelle.
-- **Ressources** : le modèle d'embedding occupe environ 1,4 Go de mémoire ; l'image Docker pèse environ 2,3 Go.
+- **Ressources** : le modèle d'embedding occupe environ 1,4 Go de mémoire ; sur un ordinateur de 8 Go, il faut fermer les applications gourmandes, sinon son chargement échoue. L'image Docker pèse environ 2,3 Go.
+- **Temps de réponse** : environ 3 secondes par demande avec l'agent, contre 2 avec l'ancien workflow fixe.
+- **Horaires écrits deux fois** : dans le fichier des guichets et dans la fiche des horaires. En changer un impose de changer l'autre, puis de relancer l'indexation.
 - **Données simulées** : files d'attente fixes, une seule borne, compteur de tickets remis à zéro au redémarrage. Le ticket est affiché et lu, pas imprimé : l'imprimante d'une vraie borne est hors périmètre.
 - **Voix** : reconnaissance vocale uniquement dans Chrome et Edge, avec une connexion Internet ; voix de synthèse française, pas belge.
 - **Langue** : français uniquement.
@@ -506,7 +518,7 @@ cd BorneAccueilAI
 docker compose up -d --build
 ```
 
-La borne est ensuite accessible sur <http://localhost:3000>. Le détail (développement sans Docker, problèmes fréquents) se trouve dans le `README.md`.
+La borne est ensuite accessible sur <http://localhost:3000>. Le détail (développement sans Docker, problèmes fréquents) se trouve dans le [README](../README.md).
 
 ### Commandes utiles
 

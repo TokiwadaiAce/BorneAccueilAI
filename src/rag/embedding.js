@@ -5,7 +5,7 @@
 import { pipeline } from '@huggingface/transformers';
 
 // Modèle multilingue : retrouve la bonne fiche en 1er pour 17 questions sur 20,
-// contre 13 pour le modèle anglais par défaut (voir notes/comparaison-embeddings.md).
+// contre 13 pour le modèle anglais par défaut (voir presentation/comparaison-embeddings.md).
 // Téléchargé une fois au premier usage, puis gardé en cache sur le disque.
 const MODEL_NAME = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
 
