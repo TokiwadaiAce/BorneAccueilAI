@@ -9,7 +9,7 @@ Borne vocale d'accueil pour l'hôtel de ville de Blancherive (ville fictive, don
 - **signale qu'elle ne peut pas aider** quand la demande n'a aucun lien avec la commune (météo, cuisine…), sans envoyer la personne à l'accueil pour rien ;
 - **renvoie vers les secours** (112, 101) quand une personne est blessée, malade ou en danger.
 
-Projet de fin de formation réalisé en 5 jours. Présentation en une page : [onepager.md](presentation/onepager.md) · choix, mesures et limites : [dossier technique](presentation/dossier-technique.md).
+Projet de fin de formation réalisé en 5 étapes. Présentation en une page : [onepager.md](presentation/onepager.md) · choix, mesures et limites : [dossier technique](presentation/dossier-technique.md).
 
 > **État** : terminé. API, agent, RAG, serveur MCP, sécurité, évaluation, Docker, et écran de borne avec la voix (reconnaissance vocale par la Web Speech API, synthèse vocale locale par Piper, voix du navigateur en secours).
 
@@ -153,10 +153,10 @@ Ce README explique comment installer, lancer et dépanner la borne. Le reste est
 | Le projet en une page | [onepager.md](presentation/onepager.md) |
 | Contexte, objectifs et parcours du citoyen | [dossier technique, § 1 et 2](presentation/dossier-technique.md#1-contexte-et-objectifs) |
 | Choix techniques et alternatives écartées | [dossier technique, § 4](presentation/dossier-technique.md#4-choix-technologiques) |
-| Sécurité, RGPD et AI Act | [dossier technique, § 8](presentation/dossier-technique.md#8-sécurité-protection-des-données-et-conformité) |
-| Tests, golden dataset et résultats de l'évaluation | [dossier technique, § 9](presentation/dossier-technique.md#9-qualité--tests-et-évaluation) |
-| Coûts | [dossier technique, § 10](presentation/dossier-technique.md#10-coûts) |
-| Limites connues et perspectives | [dossier technique, § 12 et 13](presentation/dossier-technique.md#12-limites-connues) |
+| Sécurité, RGPD et AI Act | [dossier technique, § 7](presentation/dossier-technique.md#7-sécurité-protection-des-données-et-conformité) |
+| Tests, golden dataset et résultats de l'évaluation | [dossier technique, § 8](presentation/dossier-technique.md#8-qualité--tests-et-évaluation) |
+| Coûts | [dossier technique, § 9](presentation/dossier-technique.md#9-coûts) |
+| Limites connues et perspectives | [dossier technique, § 11 et 12](presentation/dossier-technique.md#11-limites-connues) |
 | Mesure qui a fixé le modèle d'embedding | [comparaison-embeddings.md](presentation/comparaison-embeddings.md) |
 
 ## Problèmes fréquents

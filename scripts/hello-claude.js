@@ -1,5 +1,5 @@
 // @ts-check
-// Script de vérification (jour 1) : un seul appel à Claude pour prouver que
+// Script de vérification (étape 1) : un seul appel à Claude pour prouver que
 // la clé, le SDK et le calcul du coût fonctionnent, avant de construire l'API.
 // Lancement : npm run hello  (Node charge lui-même le fichier .env)
 import Anthropic from '@anthropic-ai/sdk';

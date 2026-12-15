@@ -1,6 +1,6 @@
 # Comparaison des modèles d'embedding
 
-11 novembre 2026 · mesure faite pendant le jour 3, étape 4
+11 novembre 2026 · mesure faite pendant l'étape 3 (RAG), point 4
 
 ## Question posée
 
@@ -41,7 +41,7 @@ Avec le MiniLM multilingue :
 - **seuil à 0,70** : garde toutes les vraies questions, mais laisse passer « restaurant » (0,616) et « météo » (0,634).
 
 Le seuil n'est pas le seul garde-fou :
-1. **Claude classe d'abord la demande** : le hors sujet part en `accueil` avant même la recherche. C'est ce qui s'est passé pour la météo au jour 2.
+1. **Claude classe d'abord la demande** : le hors sujet part en `accueil` avant même la recherche. C'est ce qui s'est passé pour la météo à l'étape 2.
 2. **Le prompt de réponse** dira à Claude de répondre « je ne sais pas » si les passages ne contiennent pas la réponse.
 
 Le seuil est donc un **troisième filet**. Il vaut mieux qu'il soit permissif (0,70), pour ne pas bloquer de vraies questions.
