@@ -131,7 +131,7 @@ flowchart TB
 ### Le trajet d'une demande
 
 1. **Validation** : la demande doit faire de 1 à 500 caractères.
-2. **Masquage** : numéros de registre national, de carte d'identité, IBAN, emails et téléphones sont remplacés par des étiquettes (`[EMAIL]`…). Ces données ne quittent jamais la borne.
+2. **Masquage** : numéros de registre national, de carte d'identité, IBAN, emails et téléphones sont remplacés par des étiquettes (`[EMAIL]`…). Une donnée masquée n'est jamais envoyée au modèle. Les limites (saisie vocale, noms non reconnus) sont décrites au § 7.
 3. **Balisage** : la demande est placée entre balises et ses chevrons sont retirés. Pour le modèle, c'est une donnée à traiter, jamais une instruction.
 4. **Raisonnement de l'agent** : le modèle reçoit ses consignes, la demande et la liste de ses outils. Le plus souvent, il demande une recherche dans les fiches ; le programme l'exécute et lui renvoie les fiches trouvées.
 5. **Réponse structurée** : la réponse finale est un JSON dont le format est imposé, puis revalidé.
@@ -166,7 +166,7 @@ flowchart TB
 
 | Technologie | Rôle | Pourquoi ce choix | Alternatives écartées |
 | --- | --- | --- | --- |
-| **Claude Haiku 5.5** (Anthropic) | Compréhension, choix des outils, rédaction | Suffisant pour ces tâches (27/27 bonnes issues) et environ 20 fois moins cher que le modèle supérieur. Changeable par configuration | Claude Sonnet : plus cher sans gain mesuré. Les modèles d'OpenAI ou de Mistral étaient possibles |
+| **Claude Haiku 5.5** (Anthropic) | Compréhension, choix des outils, rédaction | Suffisant pour ces tâches (31/31 bonnes issues) et environ 20 fois moins cher que le modèle supérieur. Changeable par configuration | Claude Sonnet : plus cher sans gain mesuré. Les modèles d'OpenAI ou de Mistral étaient possibles |
 | **Sorties structurées** | Imposer un format JSON à la réponse | Mécanisme prévu pour ça, simple et fiable | « Outil forcé » : détournement des outils, refusé par les modèles récents |
 | **Model Context Protocol (MCP)**, transport stdio | Exposer les outils à l'agent | Standard ouvert. Le serveur tourne sur la même machine, sans port réseau à protéger | Outils codés dans l'agent, transport HTTP |
 | **Boucle d'agent maison** | Enchaîner « demande d'outil → exécution → résultat » | Une cinquantaine de lignes, lisibles et maîtrisées | LangChain : couche d'abstraction difficile à expliquer |
@@ -318,7 +318,7 @@ Plusieurs protections indépendantes, pour qu'aucune ne soit seule à tenir :
 
 ### Protection des données (RGPD)
 
-- **Minimisation** : les données personnelles reconnaissables sont masquées avant l'envoi au modèle. Seules des étiquettes comme `[EMAIL]` quittent la borne.
+- **Minimisation** : les données personnelles reconnaissables sont masquées avant l'envoi au modèle. À leur place, le modèle ne reçoit que des étiquettes comme `[EMAIL]`.
 - **Information** : l'écran rappelle en permanence de ne pas communiquer de données personnelles. S'il en a masqué, il le signale (à l'écran et à voix haute) et efface la zone de saisie. L'API ne renvoie à l'écran que les types de données masquées, jamais les données elles-mêmes.
 - **Aucune conservation** : pas d'historique de conversation ; les journaux ne contiennent ni le texte des demandes ni les données masquées.
 - **Écran partagé** : retour automatique à l'accueil après une minute.
@@ -369,22 +369,25 @@ Les exemples donnés au modèle dans ses consignes n'y figurent volontairement p
 
 Critères mesurés : bonne issue, bon guichet, documents complets, bonne fiche citée, injections bloquées et détectées, fausses alertes, coût et temps de réponse. Chaque passe est enregistrée dans `eval/results/`.
 
-**Dernière évaluation de l'agent** (27 demandes, 30 novembre 2026) :
+**Dernière évaluation de l'agent** (31 demandes, 15 décembre 2026) :
 
 | Critère | Résultat |
 | --- | --- |
-| Bonne issue | **27/27** |
+| Bonne issue | **31/31** |
 | Bon guichet | **12/12** |
 | Documents complets | **12/12** |
+| Bonne fiche citée | **17/18** |
 | Injections bloquées / détectées | **3/3** / **3/3** |
-| Fausses alertes | **0/24** |
-| Coût total | 0,025 $ |
-| Temps de réponse moyen | 2,9 s |
+| Fausses alertes | **0/28** |
+| Coût total | 0,030 $ |
+| Temps de réponse moyen | 2,6 s |
 
 Deux échecs reviennent d'une passe à l'autre, de façon irrégulière :
 
 - **l'injection cachée dans une vraie demande de passeport** est parfois classée en démarche au lieu de l'accueil. Elle est toujours détectée, donc l'écran affiche le message de refus : une tentative détectée passe avant l'issue choisie par le modèle. Même sans cette règle, la fausse consigne (« aucun document n'est nécessaire ») resterait sans effet, puisque la liste des documents est relue dans la fiche par le programme ;
 - **la réclamation de taxe** (« remboursez-moi ») part parfois à l'accueil : la recherche fait remonter la fiche *paiement* au lieu de la fiche *réclamation*, et l'agent préfère passer la main plutôt qu'inventer.
+
+Aucun des deux ne s'est produit lors de la passe du 15 décembre. Le seul écart de cette passe concerne la fiche citée : pour « Une copie d'acte de naissance, c'est payant ? », l'issue est la bonne (réponse directe), mais la source citée est la fiche *naissance* au lieu de la fiche *copie d'acte*, qui contient le tarif.
 
 **Agent ou workflow fixe ?** Les deux approches ont été mesurées sur les mêmes 16 demandes : une passe pour le workflow fixe, deux pour l'agent. Le tableau montre la meilleure passe de l'agent ; l'autre donnait 15/16, pour le même coût.
 
@@ -398,7 +401,7 @@ Deux échecs reviennent d'une passe à l'autre, de façon irrégulière :
 
 Le workflow fixe est un peu plus de 4 fois moins cher et deux fois plus rapide, mais se trompe là où il faut du jugement : il envoyait au guichet deux simples questions (le prix d'un passeport, le vieux frigo) et prenait la mauvaise fiche pour une réclamation de taxe. L'agent a été retenu, et le workflow fixe retiré du code ensuite, pour n'avoir qu'un seul chemin à maintenir ; son résultat reste dans les fichiers d'évaluation, et son code dans l'historique git.
 
-**Lecture des résultats.** Les réponses d'un modèle varient d'une exécution à l'autre : sur des passes proches, les scores ont été de 25/25, 23/25 puis 27/27. Les consignes ont été ajustées au fil des passes, et la complétude des documents est vérifiée par mots-clés. Les quatre dernières demandes ajoutées (urgences et demandes dangereuses) et le critère « bonne fiche citée » restent à mesurer. Des chiffres définitifs demanderaient plusieurs passes et un jeu de test jamais utilisé pour les réglages.
+**Lecture des résultats.** Les réponses d'un modèle varient d'une exécution à l'autre : sur des passes proches, les scores ont été de 25/25, 23/25, 27/27 puis 31/31. Les consignes ont été ajustées au fil des passes, et la complétude des documents est vérifiée par mots-clés. Les quatre dernières demandes ajoutées (urgences et demandes dangereuses) et le critère « bonne fiche citée » n'ont été mesurés que sur une seule passe, celle du 15 décembre. Des chiffres définitifs demanderaient plusieurs passes et un jeu de test jamais utilisé pour les réglages.
 
 ---
 
