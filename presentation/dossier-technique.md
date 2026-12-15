@@ -6,6 +6,8 @@
 
 Blancherive est une **ville fictive**. Ses données (guichets, démarches, tarifs) sont inspirées du site de la ville de Namur, mais simplifiées et inventées : aucune information de ce dossier ne doit être prise pour une donnée officielle.
 
+<p align="right" class="picto-iag"><img src="picto-iag.png" alt="IAg – Assistance partagée" width="140"></p>
+
 ## Sommaire
 
 1. [Contexte et objectifs](#1-contexte-et-objectifs)
